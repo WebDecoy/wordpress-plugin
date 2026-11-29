@@ -101,7 +101,10 @@ $t('every crawler the old table named is still identified', function () use ($tr
         'feedly', 'newsblur', 'archive.org_bot', 'ia_archiver',
     ];
     foreach ($old as $ua) {
-        $true($list->identify($ua) !== null, $ua . ' lost its identity');
+        // A product token is matched with its version separator where the
+        // registry needs it to (PerplexityBot vs Perplexity-User's
+        // "/perplexitybot" link), so check the token as a User-Agent sends it.
+        $true($list->identify($ua) !== null || $list->identify($ua . '/1.0') !== null, $ua . ' lost its identity');
     }
 });
 

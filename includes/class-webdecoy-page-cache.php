@@ -241,7 +241,10 @@ class WebDecoy_Page_Cache
                 continue;
             }
             foreach ((array) ($agent['patterns'] ?? []) as $pattern) {
-                $pattern = strtolower((string) $pattern);
+                // A trailing "/" only separates a product name from its version
+                // ("perplexitybot/" so that Perplexity-User's "/perplexitybot" link
+                // does not match). The name alone is still the bot's token.
+                $pattern = rtrim(strtolower((string) $pattern), '/');
                 if (preg_match(self::SAFE_TOKEN, $pattern) === 1 && preg_match(self::DISTINCTIVE, $pattern) === 1) {
                     $candidates[$pattern] = true;
                 }

@@ -1,5 +1,10 @@
 *** WebDecoy Bot Detection Changelog ***
 
+= 2.17.2 - 2026-11-29 =
+* Improved: Names 126 more bots, crawlers and AI agents (403 in total), including Google-Agent, Claude-Agent, Grok-Agent, DeepSeekBot and Amazon's AgentCore browser. With automatic robots.txt or crawler page-cache bypass on, the new crawlers in your chosen categories are included.
+* Fixed: People using the NAVER app, the Ecosia browser, or Instagram and Threads on Redmi Note 12 Pro phones are no longer counted as bots.
+* Fixed: Rule violations sent again after a delivery retry are stored once.
+
 = 2.17.1 - 2026-11-27 =
 * Fixed: the Cloud tab now describes Slack and webhook alerts as available with an eligible plan instead of claiming they are already on, and links to each channel's actual configuration page.
 
