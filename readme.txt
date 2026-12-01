@@ -1,7 +1,7 @@
 === WebDecoy – AI Crawler Analytics, Block AI Bots, Robots.txt & llms.txt ===
 Contributors: webdecoy1
 Donate link: https://webdecoy.com
-Tags: ai crawlers, block ai bots, gptbot, robots.txt, llms.txt
+Tags: ai crawlers, block ai bots, gptbot, bot detection, llms.txt
 Requires at least: 6.1
 Tested up to: 7.2
 Stable tag: 2.17.2
