@@ -93,12 +93,6 @@
     },
     {
       "file": "webdecoy.php",
-      "function": "inject_js_verification_token",
-      "source": "WordPressVIPMinimum.Variables.RestrictedVariables.cache_constraints___SERVER__HTTP_USER_AGENT__",
-      "reason": "Sanitized UA is PHP-request detection/audit context, not proof of identity; cache hits that bypass PHP are explicitly outside coverage."
-    },
-    {
-      "file": "webdecoy.php",
       "function": "log_client_detection",
       "source": "WordPress.DB.DirectDatabaseQuery.DirectQuery",
       "reason": "Persist a security event or state mutation in a plugin-owned table; a cached result cannot replace this write."
