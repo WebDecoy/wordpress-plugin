@@ -173,3 +173,23 @@ $t('a server URL anywhere but the app\'s own setup page is not followed', functi
         $same('https://app.webdecoy.com/onboarding/setup', WebDecoy_Cloud_Connect::setup_url_from(['setup_url' => $bad]), $bad);
     }
 });
+
+echo "\nCloud Connect: cached API status\n";
+
+$t('a missing status keeps cloud reporting on; only a refusal or network error turns it off', function () use ($same) {
+    $same(true, WebDecoy_Cloud_Connect::status_allows_cloud('active'));
+    $same(true, WebDecoy_Cloud_Connect::status_allows_cloud(false), 'expired, cleared or evicted is unknown, not inactive');
+    $same(false, WebDecoy_Cloud_Connect::status_allows_cloud('inactive'));
+    $same(false, WebDecoy_Cloud_Connect::status_allows_cloud('error'));
+});
+
+$t('a missing status schedules a re-check of the key, and the re-check is wired', function () use ($true) {
+    $src = (string) file_get_contents(dirname(__DIR__) . '/webdecoy.php');
+    $start = strpos($src, 'public function is_api_status_active(): bool');
+    $true($start !== false, 'is_api_status_active not found; this test is stale');
+    $body = substr($src, $start, (int) strpos($src, "\n    }\n", $start) - $start);
+    $true(strpos($body, "wp_schedule_single_event(time(), 'webdecoy_check_api_status')") !== false, 'a missing status must schedule a re-check');
+    $true(strpos($body, 'WebDecoy_Cloud_Connect::status_allows_cloud(') !== false, 'the status must be read through status_allows_cloud');
+    $true(strpos($src, "add_action('webdecoy_check_api_status', [\$this, 'cron_check_api_status'])") !== false, 'the re-check hook must be registered');
+    $true(preg_match('/function cron_check_api_status\(\): void\s*\{\s*\$this->is_api_active\(true\);/', $src) === 1, 'the re-check must force a fresh validation');
+});
