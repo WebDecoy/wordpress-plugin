@@ -504,6 +504,21 @@ class WebDecoy_Cloud_Connect
     }
 
     /**
+     * Whether a cached API status lets cloud features run (is_premium()).
+     *
+     * Only a confirmed refusal ('inactive') or a recent network failure
+     * ('error') turns them off. A missing status used to read as off, and
+     * nothing ever re-checked the key, so a connected site stopped reporting
+     * at the first settings save or within 12 hours of connecting at most.
+     *
+     * @param mixed $cached get_transient('webdecoy_api_status')
+     */
+    public static function status_allows_cloud($cached): bool
+    {
+        return $cached === 'active' || $cached === false;
+    }
+
+    /**
      * Constant-form hex check. `$length` of 0 means "any non-empty length".
      */
     public static function is_hex(string $value, int $length = 0): bool

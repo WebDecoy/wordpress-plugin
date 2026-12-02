@@ -3,7 +3,7 @@
  * Plugin Name: WebDecoy – AI Crawler Analytics, Block AI Bots, Robots.txt & llms.txt
  * Plugin URI: https://webdecoy.com/wordpress
  * Description: Understand AI crawler visits and bot identity evidence in WordPress, with local analytics and protection against spam, login abuse, and WooCommerce card testing.
- * Version: 2.17.2
+ * Version: 2.17.3
  * Requires at least: 6.1
  * Requires PHP: 7.4
  * Author: WebDecoy
@@ -41,7 +41,7 @@ if (!function_exists('str_starts_with')) {
 }
 
 // Plugin constants
-define('WEBDECOY_VERSION', '2.17.2');
+define('WEBDECOY_VERSION', '2.17.3');
 define('WEBDECOY_PLUGIN_FILE', __FILE__);
 define('WEBDECOY_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('WEBDECOY_PLUGIN_URL', plugin_dir_url(__FILE__));
@@ -983,6 +983,9 @@ final class WebDecoy_Plugin
 
         // Clear API cache when settings are saved
         add_action('update_option_webdecoy_options', [$this, 'clear_api_status_cache']);
+
+        // Re-check the API key when its cached status is gone.
+        add_action('webdecoy_check_api_status', [$this, 'cron_check_api_status']);
 
         // Safety-net cron drain of the violation-report spool.
         add_action('webdecoy_flush_violations', [$this, 'cron_flush_violations']);
@@ -3427,7 +3430,20 @@ final class WebDecoy_Plugin
         // Only check the cache - don't make API calls during initialization
         $cached = get_transient('webdecoy_api_status');
 
-        return $cached === 'active';
+        // No cached status (it expired, a settings save cleared it, or an
+        // object cache evicted it) is unknown, not inactive: re-check the key
+        // in the background instead of switching cloud reporting off for good.
+        if ($cached === false && !wp_next_scheduled('webdecoy_check_api_status')) {
+            wp_schedule_single_event(time(), 'webdecoy_check_api_status');
+        }
+
+        return WebDecoy_Cloud_Connect::status_allows_cloud($cached);
+    }
+
+    /** Background re-check of the API key, scheduled by is_api_status_active(). */
+    public function cron_check_api_status(): void
+    {
+        $this->is_api_active(true);
     }
 
     /**
