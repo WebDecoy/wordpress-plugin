@@ -1,5 +1,8 @@
 *** WebDecoy Bot Detection Changelog ***
 
+= 2.17.4 - 2026-12-03 =
+* Improved: names 14 more bots and crawlers (454 in total), including AprycoBot, Vercatus, TLDWPBot and Stripe's MerchantSecurityScanner.
+
 = 2.17.3 - 2026-12-02 =
 * Fixed: a site connected to WebDecoy Cloud stopped sending detections there after its settings were next saved, or within 12 hours of connecting. Cloud reporting now stays on and the connection is re-checked in the background.
 * Fixed: the WebDecoy-Test/ check said a test detection was recorded even when it never reached WebDecoy Cloud, for the same reason.
