@@ -4,7 +4,7 @@ Donate link: https://webdecoy.com
 Tags: ai crawlers, block ai bots, gptbot, bot detection, llms.txt
 Requires at least: 6.1
 Tested up to: 7.2
-Stable tag: 2.17.3
+Stable tag: 2.17.4
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -274,6 +274,9 @@ The bundled good-bot list (sdk/src/GoodBotList.php) stores a documentation URL f
 8. Dashboard widget: local crawler counts, AI referrals and detection activity (demo data)
 
 == Changelog ==
+
+= 2.17.4 =
+* Improved: names 14 more bots and crawlers (454 in total), including AprycoBot, Vercatus, TLDWPBot and Stripe's MerchantSecurityScanner.
 
 = 2.17.3 =
 * Fixed: a site connected to WebDecoy Cloud stopped sending detections there after its settings were next saved, or within 12 hours of connecting. Cloud reporting now stays on and the connection is re-checked in the background.
