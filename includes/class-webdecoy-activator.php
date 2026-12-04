@@ -352,6 +352,7 @@ class WebDecoy_Activator
         wp_clear_scheduled_hook('webdecoy_sync_blocked_ips');
         wp_clear_scheduled_hook('webdecoy_flush_violations');
         wp_clear_scheduled_hook('webdecoy_flush_ai_referrals');
+        wp_clear_scheduled_hook('webdecoy_checkin');
         wp_clear_scheduled_hook('webdecoy_sync_entitlements');
         wp_clear_scheduled_hook('webdecoy_sync_actor_feed');
     }
