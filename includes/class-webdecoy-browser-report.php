@@ -185,7 +185,7 @@ final class WebDecoy_Browser_Report
             'truncated' => $sample['truncated'],
             'windows' => $windows,
         ];
-        while (strlen((string) json_encode($bounded)) > 8192 && $bounded['windows'] !== []) {
+        while (strlen((string) wp_json_encode($bounded)) > 8192 && $bounded['windows'] !== []) {
             array_pop($bounded['windows']);
             $bounded['truncated'] = true;
         }

@@ -5,6 +5,12 @@ declare(strict_types=1);
 if (!defined('ABSPATH')) {
     define('ABSPATH', '/tmp/');
 }
+if (!function_exists('wp_json_encode')) {
+    function wp_json_encode($value)
+    {
+        return json_encode($value);
+    }
+}
 require_once dirname(__DIR__) . '/includes/class-webdecoy-browser-report.php';
 
 TestRunner::test('the AJAX relay builds a separate browser report from aggregate observations', function () {
