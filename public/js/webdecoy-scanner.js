@@ -7,6 +7,74 @@
 
 (function() {
   'use strict';
+  // BEGIN bounded input timing collector (keep copies identical across browser surfaces).
+  function createInputTimingCollector(doc, clock) {
+    var keys = 0, inputs = 0, mouse = 0, touch = 0, nonMouse = false;
+    var invalid = false, target = null, down = null, previous = null, awaitingInput = false;
+    var intervals = [], holds = [], listeners = [], stopped = false;
+    function eligible(node) {
+      if (!node || !/^(INPUT|TEXTAREA)$/.test(node.tagName)) return false;
+      if (node.tagName === 'INPUT' && !/^(text|search)$/.test(node.type || 'text')) return false;
+      var autocomplete = node.getAttribute('autocomplete');
+      return (!autocomplete || autocomplete === 'off') && !node.disabled && !node.readOnly;
+    }
+    function listen(name, fn) { doc.addEventListener(name, fn, true); listeners.push([name, fn]); }
+    function reset(node) {
+      keys = 0; inputs = 0; invalid = false; down = previous = null;
+      awaitingInput = false; intervals = []; holds = []; target = node;
+    }
+    listen('keydown', function(e) {
+      if (!eligible(e.target)) { reset(null); return; }
+      if (target !== e.target || (keys > 0 && previous === null)) reset(e.target);
+      if (keys >= 200) { invalid = true; return; }
+      var now = clock();
+      if (e.isComposing || e.repeat || e.ctrlKey || e.altKey || e.metaKey || down !== null) invalid = true;
+      if (previous !== null) intervals.push(now - previous);
+      previous = down = now; awaitingInput = true; keys++;
+    });
+    listen('keyup', function(e) {
+      if (target !== e.target || down === null || keys > 200) return;
+      if (holds.length < 200) holds.push(clock() - down);
+      down = null;
+    });
+    listen('input', function(e) {
+      if (!eligible(e.target)) return;
+      if (target !== e.target) reset(e.target);
+      if (inputs < 201) inputs++;
+      if (!awaitingInput || e.isComposing || e.inputType !== 'insertText') invalid = true;
+      awaitingInput = false;
+    });
+    listen('paste', function(e) { if (eligible(e.target)) { if (target !== e.target) reset(e.target); invalid = true; } });
+    listen('compositionstart', function(e) { if (eligible(e.target)) { if (target !== e.target) reset(e.target); invalid = true; } });
+    listen('focusout', function(e) {
+      if (target === e.target) {
+        if (down !== null || awaitingInput || inputs !== keys) invalid = true;
+        down = previous = null;
+      }
+    });
+    listen('mousemove', function() { mouse = Math.min(mouse + 1, 1000000); });
+    listen('touchstart', function() { touch = Math.min(touch + 1, 200); });
+    listen('pointerdown', function(e) { if (e.pointerType !== 'mouse') nonMouse = true; });
+    function summary(values) {
+      if (!values.length) return { samples: 0, mean: 0, variance: 0, min: 0, max: 0 };
+      var mean = values.reduce(function(a, b) { return a + b; }, 0) / values.length;
+      return { samples: values.length, mean: mean,
+        variance: values.reduce(function(a, b) { return a + (b - mean) * (b - mean); }, 0) / values.length,
+        min: Math.min.apply(null, values), max: Math.max.apply(null, values) };
+    }
+    return {
+      snapshot: function() {
+        return { behavioral: { totalPoints: mouse, touchEvents: touch, pointerHasNonMouseType: nonMouse,
+          inputForensics: { keyTiming: { version: invalid ? 0 : 1, keydowns: keys,
+            intervals: summary(intervals), holds: summary(holds) } } },
+          formAnalysis: { typing: { inputEvents: inputs, pasteEvents: 0, pasteInputs: 0,
+            inputsWithoutKeys: 0, inputsWithoutInputType: 0 } } };
+      },
+      stop: function() { if (!stopped) listeners.forEach(function(item) { doc.removeEventListener(item[0], item[1], true); }); stopped = true; }
+    };
+  }
+  // END bounded input timing collector.
+
 
   // Configuration injected by WordPress (via wp_localize_script)
   if (typeof webdecoyScanner === 'undefined') {
@@ -154,8 +222,12 @@
   var actionWindowCollector = null;
   var handoffObservationSent = false;
 
-  function collectActionEvidence() {
-    return actionWindowCollector ? { behavioral: { actionWindows: actionWindowCollector.snapshot() } } : null;
+  function collectInputEvidence() {
+    var evidence = inputTimingCollector ? inputTimingCollector.snapshot() : { behavioral: { inputForensics: {} } };
+    if (actionWindowCollector) {
+      evidence.behavioral.actionWindows = actionWindowCollector.snapshot();
+    }
+    return evidence;
   }
 
   function hasPotentialHandoff(actionWindows) {
@@ -1337,7 +1409,7 @@
       }
 
       var clientScore = calculateScore(signals);
-      var inputEvidence = collectActionEvidence();
+      var inputEvidence = collectInputEvidence();
       if (inputEvidence && hasPotentialHandoff(inputEvidence.behavioral.actionWindows)) {
         handoffObservationSent = true;
       }
@@ -1439,13 +1511,15 @@
   /**
    * Initialize
    */
+  var inputTimingCollector = null;
   function init() {
+    inputTimingCollector = createInputTimingCollector(document, function() { return performance.now(); });
     // Start behavioral tracking immediately
     initBehavioralTracking();
     actionWindowCollector = createActionWindowCollector(document, window, function() { return performance.now(); });
 
     window.addEventListener('pagehide', function(event) {
-      var evidence = collectActionEvidence();
+      var evidence = collectInputEvidence();
       if (!handoffObservationSent && evidence && hasPotentialHandoff(evidence.behavioral.actionWindows)) {
         handoffObservationSent = true;
         submitScannerReport({
@@ -1460,6 +1534,7 @@
       }
       if (!event.persisted && actionWindowCollector) {
         actionWindowCollector.stop();
+        inputTimingCollector.stop();
       }
     });
 

@@ -80,3 +80,6 @@ test('keeps beacon delivery when fetch has no keepalive support', async () => {
     await send();
     assert.deepEqual(requests.map(body => body.get('action')), [report]);
 });
+
+// The scanner report CI entry point also exercises the shipped timing collector.
+require('./InputTimingCollectorTest.cjs');
