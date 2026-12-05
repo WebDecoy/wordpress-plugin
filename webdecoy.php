@@ -2954,7 +2954,12 @@ final class WebDecoy_Plugin
             $this->forward_to_ingest($detection, $ip, $collector);
         }
 
-        wp_send_json_success(['received' => true]);
+        $response = ['received' => true];
+        if (array_key_exists('input_evidence', $detection)) {
+            require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-input-timing.php';
+            $response['observations'] = [WebDecoy_Input_Timing::observe($detection['input_evidence'])];
+        }
+        wp_send_json_success($response);
     }
 
     /**
