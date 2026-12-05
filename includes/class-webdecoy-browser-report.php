@@ -9,6 +9,8 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+require_once __DIR__ . '/class-webdecoy-input-timing.php';
+
 final class WebDecoy_Browser_Report
 {
     private const FLAGS = [
@@ -112,6 +114,9 @@ final class WebDecoy_Browser_Report
         }
         if ($fp) {
             $report['fp'] = $fp;
+        }
+        if (array_key_exists('input_evidence', $detection)) {
+            $report['input_evidence'] = WebDecoy_Input_Timing::normalize($detection['input_evidence']);
         }
         return $report;
     }
