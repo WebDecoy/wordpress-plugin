@@ -1,5 +1,8 @@
 *** WebDecoy Bot Detection Changelog ***
 
+= 2.17.6 - 2026-12-05 =
+* New: connected sites can show observe-only human-to-AI and AI-to-human control changes in WebDecoy Cloud from bounded interaction summaries. Typed text, keys, selectors and coordinates are not sent. These observations never change blocking or the local WordPress detection log.
+
 = 2.17.5 - 2026-12-05 =
 * New: a site connected to WebDecoy Cloud checks in once an hour, sending only the plugin, WordPress and PHP versions, so your WebDecoy dashboard can show the site is connected even when no bots have arrived.
 
