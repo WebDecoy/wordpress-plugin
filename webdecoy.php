@@ -2936,14 +2936,19 @@ final class WebDecoy_Plugin
             return;
         }
 
-        // Log detection locally
-        $this->log_client_detection($detection, $ip);
+        $score = intval($detection['s'] ?? 0);
+        $handoff_observation = WebDecoy_Browser_Report::is_handoff_observation($detection);
+
+        // Observation-only handoff samples are validated by hosted ingest. Do
+        // not let an unauthenticated browser turn one into a local row or block.
+        if (!$handoff_observation) {
+            $this->log_client_detection($detection, $ip);
+        }
 
         // Check if should block based on score and action setting
-        $score = intval($detection['s'] ?? 0);
         $action = $this->options['block_action'] ?? 'block';
 
-        if ($score >= $this->options['min_score_to_block'] && $action === 'block') {
+        if (!$handoff_observation && $score >= $this->options['min_score_to_block'] && $action === 'block') {
             // Only block if action is set to 'block'
             $flags = implode(', ', $detection['f'] ?? []);
             $this->enforce_block($ip, "Client detection (score: {$score}): {$flags}");
