@@ -113,7 +113,105 @@ final class WebDecoy_Browser_Report
         if ($fp) {
             $report['fp'] = $fp;
         }
+        $input_evidence = self::input_evidence($detection['input_evidence'] ?? null);
+        if ($input_evidence) {
+            $report['input_evidence'] = $input_evidence;
+        }
         return $report;
+    }
+
+    /** Whether a caller supplied a structurally valid bounded action sample. */
+    public static function has_action_windows(array $detection): bool
+    {
+        return self::input_evidence($detection['input_evidence'] ?? null) !== [];
+    }
+
+    /** Whether the relay should forward without local logging or enforcement. */
+    public static function is_handoff_observation(array $detection): bool
+    {
+        return ($detection['s'] ?? null) === 0
+            && ($detection['f'] ?? null) === []
+            && self::has_action_windows($detection);
+    }
+
+    /** @return array<string,array<string,array<string,mixed>>> */
+    private static function input_evidence($value): array
+    {
+        if (!is_array($value) || !is_array($value['behavioral'] ?? null)) {
+            return [];
+        }
+        $sample = $value['behavioral']['actionWindows'] ?? null;
+        if (!is_array($sample)
+            || ($sample['version'] ?? null) !== 1
+            || ($sample['quantumMs'] ?? null) !== 250
+            || ($sample['maxWindows'] ?? null) !== 48
+            || !is_bool($sample['truncated'] ?? null)
+            || !is_array($sample['windows'] ?? null)
+            || count($sample['windows']) > 48) {
+            return [];
+        }
+
+        $kinds = ['click', 'key', 'scroll', 'touch'];
+        $families = ['pointer_path', 'pointer_provenance', 'typing_cadence', 'scroll_behavior', 'touch_provenance'];
+        $windows = [];
+        foreach ($sample['windows'] as $window) {
+            if (!is_array($window)
+                || !is_int($window['t'] ?? null) || $window['t'] < 0 || $window['t'] > 65535
+                || !in_array($window['kind'] ?? null, $kinds, true)
+                || !is_int($window['events'] ?? null) || $window['events'] < 0 || $window['events'] > 255) {
+                return [];
+            }
+            $human = self::evidence_families($window['humanEvidenceFamilies'] ?? null, $families);
+            $agent = self::evidence_families($window['agentEvidenceFamilies'] ?? null, $families);
+            if ($human === null || $agent === null) {
+                return [];
+            }
+            $windows[] = [
+                't' => $window['t'],
+                'kind' => $window['kind'],
+                'events' => $window['events'],
+                'humanEvidenceFamilies' => $human,
+                'agentEvidenceFamilies' => $agent,
+            ];
+        }
+        if ($windows === []) {
+            return [];
+        }
+
+        $bounded = [
+            'version' => 1,
+            'quantumMs' => 250,
+            'maxWindows' => 48,
+            'truncated' => $sample['truncated'],
+            'windows' => $windows,
+        ];
+        while (strlen((string) json_encode($bounded)) > 8192 && $bounded['windows'] !== []) {
+            array_pop($bounded['windows']);
+            $bounded['truncated'] = true;
+        }
+        if ($bounded['windows'] === []) {
+            return [];
+        }
+        return ['behavioral' => ['actionWindows' => $bounded]];
+    }
+
+    /** @return array<int,string>|null */
+    private static function evidence_families($values, array $allowlist): ?array
+    {
+        if (!is_array($values) || count($values) > 4) {
+            return null;
+        }
+        $result = [];
+        foreach ($values as $value) {
+            if (!is_string($value) || !in_array($value, $allowlist, true)) {
+                return null;
+            }
+            if (!in_array($value, $result, true)) {
+                $result[] = $value;
+            }
+        }
+        sort($result);
+        return $result;
     }
 
     /** @return array<string,int|float> */

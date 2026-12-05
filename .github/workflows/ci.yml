@@ -97,4 +97,4 @@ jobs:
           node-version: '22'
 
       - name: Replay scanner report transport
-        run: node --test tests/ScannerReportTest.cjs
+        run: node --test tests/ScannerReportTest.cjs tests/HandoffObservationTest.cjs

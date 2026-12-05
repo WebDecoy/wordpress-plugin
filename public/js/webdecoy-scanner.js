@@ -20,6 +20,156 @@
     return;
   }
 
+  // A bounded, content-free interaction summary. The hosted ingest service
+  // independently closes these windows into an observe-only actor timeline.
+  function createActionWindowCollector(doc, win, clock) {
+    var VERSION = 1, QUANTUM_MS = 250, MAX_WINDOWS = 48, MAX_BYTES = 8192;
+    var started = clock(), windows = [], listeners = [], stopped = false, truncated = false;
+    var pointerMoves = [], keysDown = {}, lastScroll = null, pointerX = null, pointerY = null;
+    var excludedKeys = { Shift: true, Control: true, Alt: true, Meta: true,
+      CapsLock: true, NumLock: true, ScrollLock: true };
+    function listen(name, fn) { doc.addEventListener(name, fn, true); listeners.push([name, fn]); }
+    function family(list, value) { if (list.indexOf(value) === -1 && list.length < 4) list.push(value); }
+    function action(kind, now, mergeWithin) {
+      var item = windows.length ? windows[windows.length - 1] : null;
+      if (mergeWithin > 0 && item && item.kind === kind && now - item.lastAt <= mergeWithin) {
+        item.lastAt = now;
+        return item;
+      }
+      if (windows.length >= MAX_WINDOWS) { truncated = true; return null; }
+      item = { t: Math.min(65535, Math.max(0, Math.floor((now - started) / QUANTUM_MS))),
+        kind: kind, events: 0, firstAt: now, lastAt: now, holds: [],
+        humanEvidenceFamilies: [], agentEvidenceFamilies: [] };
+      windows.push(item);
+      return item;
+    }
+    listen('pointermove', function(e) {
+      var now = clock(), coalesced = 1, zeroMovement = false;
+      if (e.pointerType !== 'touch' && typeof e.getCoalescedEvents === 'function') {
+        try { var values = e.getCoalescedEvents(); coalesced = values && values.length ? values.length : 1; }
+        catch (_err) { coalesced = 1; }
+      }
+      if (e.pointerType !== 'touch' && pointerX !== null &&
+          (e.clientX !== pointerX || e.clientY !== pointerY) &&
+          (Number(e.movementX) || 0) === 0 && (Number(e.movementY) || 0) === 0) zeroMovement = true;
+      pointerMoves.push({ at: now, coalesced: coalesced, zeroMovement: zeroMovement });
+      if (pointerMoves.length > 16) pointerMoves.shift();
+      pointerX = Number(e.clientX) || 0; pointerY = Number(e.clientY) || 0;
+    });
+    listen('pointerdown', function(e) {
+      var now = clock(), x = Number(e.clientX) || 0, y = Number(e.clientY) || 0;
+      var teleport = pointerX !== null && Math.hypot(x - pointerX, y - pointerY) > 150;
+      var item = action('click', now, 0);
+      if (!item) return;
+      item.events = 1;
+      var recent = pointerMoves.filter(function(move) { return now >= move.at && now - move.at <= 1000; });
+      if (recent.length >= 3 && recent[recent.length - 1].at - recent[0].at >= 32 &&
+          recent.some(function(move) { return move.coalesced > 1; }) &&
+          !recent.some(function(move) { return move.zeroMovement; })) family(item.humanEvidenceFamilies, 'pointer_path');
+      var last = recent.length ? recent[recent.length - 1] : null;
+      if (teleport || (last && now - last.at <= 50 && last.coalesced <= 1 && last.zeroMovement)) {
+        family(item.agentEvidenceFamilies, 'pointer_provenance');
+      }
+      pointerMoves = []; pointerX = x; pointerY = y;
+    });
+    listen('keydown', function(e) {
+      var now = clock();
+      if (e.repeat || excludedKeys[e.key]) return;
+      var id = e.code || e.key;
+      if (!id) return;
+      var item = action('key', now, 1000);
+      if (!item) return;
+      item.events = Math.min(255, item.events + 1);
+      keysDown[id] = { at: now, item: item };
+    });
+    listen('keyup', function(e) {
+      var id = e.code || e.key, press = keysDown[id];
+      if (!press) return;
+      delete keysDown[id];
+      var hold = clock() - press.at;
+      if (hold > 0 && hold < 2000 && press.item.holds.length < 16) press.item.holds.push(hold);
+    });
+    listen('scroll', function() {
+      var now = clock(), x = Number(win.scrollX) || 0, y = Number(win.scrollY) || 0;
+      var item = action('scroll', now, 250);
+      if (!item) return;
+      item.events = Math.min(255, item.events + 1);
+      var step = lastScroll ? Math.abs(x - lastScroll.x) + Math.abs(y - lastScroll.y) : 0;
+      item.maxStep = Math.max(item.maxStep || 0, step);
+      lastScroll = { x: x, y: y };
+    });
+    ['touchstart', 'touchmove', 'touchend'].forEach(function(name) {
+      listen(name, function(e) {
+        var touches = e.touches && e.touches.length ? e.touches : e.changedTouches;
+        if (!touches || !touches.length) return;
+        var now = clock(), touch = touches[0], item = action('touch', now, e.type === 'touchstart' ? 0 : 750);
+        if (!item) return;
+        item.events = Math.min(255, item.events + 1);
+        var force = typeof touch.force === 'number' ? touch.force : 0;
+        var radius = Math.max(typeof touch.radiusX === 'number' ? touch.radiusX : 0,
+          typeof touch.radiusY === 'number' ? touch.radiusY : 0);
+        item.forceMin = Math.min(item.forceMin === undefined ? force : item.forceMin, force);
+        item.forceMax = Math.max(item.forceMax === undefined ? force : item.forceMax, force);
+        item.radiusMin = Math.min(item.radiusMin === undefined ? radius : item.radiusMin, radius);
+        item.radiusMax = Math.max(item.radiusMax === undefined ? radius : item.radiusMax, radius);
+        item.multiTouch = item.multiTouch || Boolean(e.touches && e.touches.length > 1);
+      });
+    });
+    function boundedSnapshot() {
+      var closed = windows.map(function(item) {
+        if (item.kind === 'key' && item.holds.length >= 3) {
+          var plausible = item.holds.filter(function(hold) { return hold >= 20 && hold <= 500; });
+          var range = Math.max.apply(null, item.holds) - Math.min.apply(null, item.holds);
+          if (plausible.length >= 2 && range >= 5) family(item.humanEvidenceFamilies, 'typing_cadence');
+          if (item.holds.every(function(hold) { return hold <= 5; })) family(item.agentEvidenceFamilies, 'typing_cadence');
+        }
+        if (item.kind === 'scroll') {
+          if (item.events >= 3 && item.lastAt - item.firstAt >= 32) family(item.humanEvidenceFamilies, 'scroll_behavior');
+          else if (item.events === 1 && (item.maxStep || 0) >= 300) family(item.agentEvidenceFamilies, 'scroll_behavior');
+        }
+        if (item.kind === 'touch' && item.events >= 3 &&
+            (item.multiTouch || item.forceMax - item.forceMin > 0.05 || item.radiusMax - item.radiusMin > 1)) {
+          family(item.humanEvidenceFamilies, 'touch_provenance');
+        }
+        return { t: item.t, kind: item.kind, events: item.events,
+          humanEvidenceFamilies: item.humanEvidenceFamilies.slice().sort(),
+          agentEvidenceFamilies: item.agentEvidenceFamilies.slice().sort() };
+      });
+      var value = { version: VERSION, quantumMs: QUANTUM_MS, maxWindows: MAX_WINDOWS,
+        truncated: truncated, windows: closed };
+      while (JSON.stringify(value).length > MAX_BYTES && value.windows.length) {
+        value.windows.pop(); value.truncated = true;
+      }
+      return value;
+    }
+    return {
+      snapshot: boundedSnapshot,
+      stop: function() {
+        if (!stopped) listeners.forEach(function(item) { doc.removeEventListener(item[0], item[1], true); });
+        stopped = true; pointerMoves = []; keysDown = {};
+      }
+    };
+  }
+
+  var actionWindowCollector = null;
+  var handoffObservationSent = false;
+
+  function collectActionEvidence() {
+    return actionWindowCollector ? { behavioral: { actionWindows: actionWindowCollector.snapshot() } } : null;
+  }
+
+  function hasPotentialHandoff(actionWindows) {
+    var previous = 'unknown';
+    return actionWindows.windows.some(function(window) {
+      var human = window.humanEvidenceFamilies.length > 0;
+      var agent = window.agentEvidenceFamilies.length > 0;
+      var actor = human === agent ? 'unknown' : (human ? 'human' : 'agent');
+      var changed = previous !== 'unknown' && actor !== 'unknown' && previous !== actor;
+      previous = actor;
+      return changed;
+    });
+  }
+
   /**
    * Detects if browser is running under webdriver protocol
    */
@@ -1187,6 +1337,10 @@
       }
 
       var clientScore = calculateScore(signals);
+      var inputEvidence = collectActionEvidence();
+      if (inputEvidence && hasPotentialHandoff(inputEvidence.behavioral.actionWindows)) {
+        handoffObservationSent = true;
+      }
 
       submitScannerReport({
         v: 1,
@@ -1199,7 +1353,8 @@
         ai: signals.aiBot || '',
         hp: signals.honeypotTriggered ? 'filled' : '',
         timing: signals.apiTiming ? signals.apiTiming.timing : null,
-        behavior: signals.behavioral ? signals.behavioral.metrics : null
+        behavior: signals.behavioral ? signals.behavioral.metrics : null,
+        input_evidence: inputEvidence
       });
     } catch (error) {
       // Silently fail
@@ -1287,6 +1442,26 @@
   function init() {
     // Start behavioral tracking immediately
     initBehavioralTracking();
+    actionWindowCollector = createActionWindowCollector(document, window, function() { return performance.now(); });
+
+    window.addEventListener('pagehide', function(event) {
+      var evidence = collectActionEvidence();
+      if (!handoffObservationSent && evidence && hasPotentialHandoff(evidence.behavioral.actionWindows)) {
+        handoffObservationSent = true;
+        submitScannerReport({
+          v: 1,
+          s: 0,
+          f: [],
+          url: window.location.href,
+          ref: document.referrer,
+          ts: Date.now(),
+          input_evidence: evidence
+        });
+      }
+      if (!event.persisted && actionWindowCollector) {
+        actionWindowCollector.stop();
+      }
+    });
 
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', sendDetection);
