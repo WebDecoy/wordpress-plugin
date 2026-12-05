@@ -69,6 +69,7 @@ if (file_exists($webdecoy_activator_file)) {
     wp_clear_scheduled_hook('webdecoy_sync_entitlements');
     wp_clear_scheduled_hook('webdecoy_sync_actor_feed');
     wp_clear_scheduled_hook('webdecoy_flush_ai_referrals');
+    wp_clear_scheduled_hook('webdecoy_checkin');
 }
 
 // Delete all transients with webdecoy_ prefix
@@ -132,6 +133,7 @@ if (is_multisite()) {
         wp_clear_scheduled_hook('webdecoy_sync_entitlements');
         wp_clear_scheduled_hook('webdecoy_sync_actor_feed');
         wp_clear_scheduled_hook('webdecoy_flush_ai_referrals');
+        wp_clear_scheduled_hook('webdecoy_checkin');
 
         // Delete transients for this site
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Explicit uninstall cleanup of plugin-owned tables/transients; mutation cannot use a cached result.

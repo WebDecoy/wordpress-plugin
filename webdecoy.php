@@ -995,6 +995,7 @@ final class WebDecoy_Plugin
         // Traffic page when connected. Wired on
         // plugins_loaded because its class is loaded there by load_includes().
         add_action('plugins_loaded', [$this, 'register_ai_referrals'], 20);
+        add_action('plugins_loaded', [$this, 'register_checkin'], 20);
 
         // Load text domain
 
@@ -1082,6 +1083,7 @@ final class WebDecoy_Plugin
         require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-detection-sender.php';
         require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-browser-report.php';
         require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-ai-referrals.php';
+        require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-checkin.php';
         require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-crawler-visits.php';
         require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-detection-summary.php';
         require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-robots-txt.php';
@@ -1456,6 +1458,14 @@ final class WebDecoy_Plugin
     public function register_ai_referrals(): void
     {
         WebDecoy_AI_Referrals::register((string) ($this->options['api_key'] ?? ''));
+    }
+
+    /**
+     * Register the hourly check-in with WebDecoy Cloud, when an API key is set.
+     */
+    public function register_checkin(): void
+    {
+        WebDecoy_Checkin::register((string) ($this->options['api_key'] ?? ''));
     }
 
     /**
