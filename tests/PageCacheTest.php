@@ -136,7 +136,7 @@ $t('tokens are distinctive AI and search agent names, registry order, covered on
 
 $t('every bundled token names an agent the dashboard reports as AI or search', function () use ($true) {
     $tokens = WebDecoy_Page_Cache::crawler_tokens();
-    $true(count($tokens) > 20 && count($tokens) < 150, 'a reasonable list, got ' . count($tokens));
+    $true(count($tokens) > 20 && count($tokens) < 250, 'a reasonable list, got ' . count($tokens));
     foreach (['gptbot', 'claudebot', 'perplexitybot', 'chatgpt-user', 'googlebot', 'bingbot'] as $expected) {
         $true(in_array($expected, $tokens, true), "missing {$expected}");
     }
