@@ -4,7 +4,7 @@ Donate link: https://webdecoy.com
 Tags: ai crawlers, block ai bots, gptbot, bot detection, llms.txt
 Requires at least: 6.1
 Tested up to: 7.2
-Stable tag: 2.17.6
+Stable tag: 2.17.7
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -275,6 +275,9 @@ The bundled good-bot list (sdk/src/GoodBotList.php) stores a documentation URL f
 8. Dashboard widget: local crawler counts, AI referrals and detection activity (demo data)
 
 == Changelog ==
+
+= 2.17.7 =
+* Improved: names 15 more bots and crawlers (469 in total), including Quantcastbot, EzoicBot, the QUIC.cloud Bot, Akkoma link previews, BertinaBot and WellknownBot.
 
 = 2.17.6 =
 * New: connected sites can show observe-only human-to-AI and AI-to-human control changes in WebDecoy Cloud from bounded interaction summaries. Typed text, keys, selectors and coordinates are not sent. These observations never change blocking or the local WordPress detection log.
