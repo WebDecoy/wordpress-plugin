@@ -8,6 +8,13 @@ function source(file) {
  const s=fs.readFileSync(file,'utf8');
  return s.slice(s.indexOf('  // BEGIN bounded input timing'),s.indexOf('  // END bounded input timing'));
 }
+function namedFunction(file, name) {
+ const text=fs.readFileSync(file,'utf8');
+ const start=text.indexOf('function '+name+'(');assert.notEqual(start,-1,name+' missing');
+ let cursor=text.indexOf('{',start),depth=0;
+ do {if(text[cursor]==='{')depth++;if(text[cursor]==='}')depth--;cursor++;} while(depth>0&&cursor<text.length);
+ assert.equal(depth,0,name+' braces');return text.slice(start,cursor);
+}
 function setup(file) {
  let time=0; const listeners=new Map();
  const doc={addEventListener:(n,f)=>listeners.set(n,f),removeEventListener:(n)=>listeners.delete(n)};
@@ -48,3 +55,12 @@ for(const file of paths) {
   h.collector.stop();h.collector.stop();assert.equal(h.listeners.size,0);
  });
 }
+test('scanner combines timing and action windows in one content-free report',()=>{
+ const timing={behavioral:{inputForensics:{keyTiming:{version:1,keydowns:2}}},formAnalysis:{typing:{inputEvents:2}}};
+ const windows={version:1,quantumMs:250,maxWindows:48,truncated:false,windows:[]};
+ const context={inputTimingCollector:{snapshot:()=>timing},actionWindowCollector:{snapshot:()=>windows}};
+ const combined=vm.runInNewContext(namedFunction(paths[0],'collectInputEvidence')+';collectInputEvidence()',context);
+ assert.equal(combined.behavioral.inputForensics.keyTiming.keydowns,2);
+ assert.equal(combined.behavioral.actionWindows.version,1);
+ assert.doesNotMatch(JSON.stringify(combined),/value|keyValue|selector|coordinate/);
+});

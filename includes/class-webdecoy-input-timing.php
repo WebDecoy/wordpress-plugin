@@ -11,10 +11,12 @@ final class WebDecoy_Input_Timing
     {
         return is_array($v) ? $v : [];
     }
+
     private static function number($v): bool
     {
         return (is_int($v) || is_float($v)) && is_finite((float) $v);
     }
+
     private static function numbers(array $raw, array $limits): array
     {
         $out = [];
@@ -26,6 +28,16 @@ final class WebDecoy_Input_Timing
         }
         return $out;
     }
+
+    /** Whether the input contains the timing envelope emitted by a supported client. */
+    public static function has_summary($value): bool
+    {
+        return is_array($value)
+            && is_array($value['behavioral'] ?? null)
+            && is_array($value['behavioral']['inputForensics'] ?? null)
+            && is_array($value['behavioral']['inputForensics']['keyTiming'] ?? null);
+    }
+
     public static function normalize($value): array
     {
         $raw = self::object($value);
@@ -38,19 +50,38 @@ final class WebDecoy_Input_Timing
             $out['pointerHasNonMouseType'] = $b['pointerHasNonMouseType'];
         }
         $t = self::numbers($timing, ['version' => 1, 'keydowns' => 200]);
-        foreach (['intervals','holds'] as $key) {
-            $t[$key] = self::numbers(self::object($timing[$key] ?? null), ['samples' => 200,'mean' => 2000,'variance' => 4000000,'min' => 2000,'max' => 2000]);
+        foreach (['intervals', 'holds'] as $key) {
+            $t[$key] = self::numbers(
+                self::object($timing[$key] ?? null),
+                ['samples' => 200, 'mean' => 2000, 'variance' => 4000000, 'min' => 2000, 'max' => 2000]
+            );
         }
         $out['inputForensics'] = ['keyTiming' => $t];
-        return ['behavioral' => $out, 'formAnalysis' => ['typing' => self::numbers(self::object($form['typing'] ?? null), ['inputEvents' => 201,'pasteEvents' => 200,'pasteInputs' => 200,'inputsWithoutKeys' => 200,'inputsWithoutInputType' => 200])]];
+        return [
+            'behavioral' => $out,
+            'formAnalysis' => [
+                'typing' => self::numbers(
+                    self::object($form['typing'] ?? null),
+                    [
+                        'inputEvents' => 201,
+                        'pasteEvents' => 200,
+                        'pasteInputs' => 200,
+                        'inputsWithoutKeys' => 200,
+                        'inputsWithoutInputType' => 200,
+                    ]
+                ),
+            ],
+        ];
     }
+
     private static function count($v, int $min, int $max): bool
     {
         return self::number($v) && floor($v) == $v && $v >= $min && $v <= $max;
     }
+
     private static function summary(array $s, int $max): bool
     {
-        foreach (['samples','mean','variance','min','max'] as $key) {
+        foreach (['samples', 'mean', 'variance', 'min', 'max'] as $key) {
             if (!self::number($s[$key] ?? null)) {
                 return false;
             }
@@ -59,13 +90,14 @@ final class WebDecoy_Input_Timing
             && $s['mean'] > $s['min'] && $s['mean'] < $s['max'] && $s['variance'] > 0
             && $s['variance'] <= (($s['max'] - $s['min']) ** 2) / 4;
     }
+
     public static function observe($value): array
     {
         $s = self::normalize($value);
         $b = $s['behavioral'];
         $t = $b['inputForensics']['keyTiming'];
         $f = $s['formAnalysis']['typing'];
-        $result = ['id' => 'regular-input-timing-v1','mode' => 'observe','status' => 'unknown'];
+        $result = ['id' => 'regular-input-timing-v1', 'mode' => 'observe', 'status' => 'unknown'];
         if (
             ($t['version'] ?? null) != 1 || !self::count($t['keydowns'] ?? null, 21, 200)
             || !self::count($b['totalPoints'] ?? null, 1, 1000000) || ($b['pointerHasNonMouseType'] ?? null) !== false
@@ -73,7 +105,7 @@ final class WebDecoy_Input_Timing
         ) {
             return $result;
         }
-        foreach ([$b['touchEvents'] ?? null,$f['pasteEvents'] ?? null,$f['pasteInputs'] ?? null,$f['inputsWithoutKeys'] ?? null,$f['inputsWithoutInputType'] ?? null] as $n) {
+        foreach ([$b['touchEvents'] ?? null, $f['pasteEvents'] ?? null, $f['pasteInputs'] ?? null, $f['inputsWithoutKeys'] ?? null, $f['inputsWithoutInputType'] ?? null] as $n) {
             if (!self::number($n) || $n != 0) {
                 return $result;
             }

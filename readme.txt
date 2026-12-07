@@ -276,6 +276,9 @@ The bundled good-bot list (sdk/src/GoodBotList.php) stores a documentation URL f
 
 == Changelog ==
 
+= 2.17.8 =
+* New: the storefront scanner can relay bounded ordinary-input timing observations to WebDecoy Cloud without storing them in the local detection log or changing scores, blocking or challenges. Values, individual keys, field names, selectors and coordinates are never sent. Challenge, silent-clearance, checkout and scanner-free cache surfaces remain explicitly unsupported rather than reported as clear.
+
 = 2.17.7 =
 * Improved: names 15 more bots and crawlers (469 in total), including Quantcastbot, EzoicBot, the QUIC.cloud Bot, Akkoma link previews, BertinaBot and WellknownBot.
 

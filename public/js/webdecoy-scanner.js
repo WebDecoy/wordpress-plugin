@@ -221,6 +221,7 @@
 
   var actionWindowCollector = null;
   var handoffObservationSent = false;
+  var inputTimingObservationSent = false;
 
   function collectInputEvidence() {
     var evidence = inputTimingCollector ? inputTimingCollector.snapshot() : { behavioral: { inputForensics: {} } };
@@ -240,6 +241,12 @@
       previous = actor;
       return changed;
     });
+  }
+
+  function hasInputTimingEvidence(evidence) {
+    var timing = evidence && evidence.behavioral && evidence.behavioral.inputForensics &&
+      evidence.behavioral.inputForensics.keyTiming;
+    return Boolean(timing && timing.keydowns > 0);
   }
 
   /**
@@ -1413,6 +1420,9 @@
       if (inputEvidence && hasPotentialHandoff(inputEvidence.behavioral.actionWindows)) {
         handoffObservationSent = true;
       }
+      if (hasInputTimingEvidence(inputEvidence)) {
+        inputTimingObservationSent = true;
+      }
 
       submitScannerReport({
         v: 1,
@@ -1520,8 +1530,11 @@
 
     window.addEventListener('pagehide', function(event) {
       var evidence = collectInputEvidence();
-      if (!handoffObservationSent && evidence && hasPotentialHandoff(evidence.behavioral.actionWindows)) {
-        handoffObservationSent = true;
+      var handoff = !handoffObservationSent && hasPotentialHandoff(evidence.behavioral.actionWindows);
+      var timing = !inputTimingObservationSent && hasInputTimingEvidence(evidence);
+      if (handoff || timing) {
+        handoffObservationSent = handoffObservationSent || handoff;
+        inputTimingObservationSent = inputTimingObservationSent || timing;
         submitScannerReport({
           v: 1,
           s: 0,

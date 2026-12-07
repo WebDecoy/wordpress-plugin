@@ -116,7 +116,10 @@ final class WebDecoy_Browser_Report
             $report['fp'] = $fp;
         }
         if (array_key_exists('input_evidence', $detection)) {
-            $report['input_evidence'] = self::input_evidence($detection['input_evidence']);
+            $input_evidence = self::input_evidence($detection['input_evidence']);
+            if ($input_evidence !== []) {
+                $report['input_evidence'] = $input_evidence;
+            }
         }
         return $report;
     }
@@ -136,10 +139,29 @@ final class WebDecoy_Browser_Report
             && self::has_action_windows($detection);
     }
 
+    /** Whether a scoreless browser report contains only descriptive evidence. */
+    public static function is_observation_only(array $detection): bool
+    {
+        if (($detection['s'] ?? null) !== 0 || ($detection['f'] ?? null) !== []) {
+            return false;
+        }
+        if (self::has_action_windows($detection)) {
+            return true;
+        }
+        $value = $detection['input_evidence'] ?? null;
+        if (!WebDecoy_Input_Timing::has_summary($value)) {
+            return false;
+        }
+        $normalized = WebDecoy_Input_Timing::normalize($value);
+        return ($normalized['behavioral']['inputForensics']['keyTiming']['keydowns'] ?? 0) > 0;
+    }
+
     /** @return array<string,array<string,array<string,mixed>>> */
     private static function input_evidence($value): array
     {
-        $normalized = WebDecoy_Input_Timing::normalize($value);
+        $normalized = WebDecoy_Input_Timing::has_summary($value)
+            ? WebDecoy_Input_Timing::normalize($value)
+            : [];
         if (!is_array($value) || !is_array($value['behavioral'] ?? null)) {
             return $normalized;
         }
