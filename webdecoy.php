@@ -2937,18 +2937,18 @@ final class WebDecoy_Plugin
         }
 
         $score = intval($detection['s'] ?? 0);
-        $handoff_observation = WebDecoy_Browser_Report::is_handoff_observation($detection);
+        $observation_only = WebDecoy_Browser_Report::is_observation_only($detection);
 
-        // Observation-only handoff samples are validated by hosted ingest. Do
+        // Observation-only browser samples are validated by hosted ingest. Do
         // not let an unauthenticated browser turn one into a local row or block.
-        if (!$handoff_observation) {
+        if (!$observation_only) {
             $this->log_client_detection($detection, $ip);
         }
 
         // Check if should block based on score and action setting
         $action = $this->options['block_action'] ?? 'block';
 
-        if (!$handoff_observation && $score >= $this->options['min_score_to_block'] && $action === 'block') {
+        if (!$observation_only && $score >= $this->options['min_score_to_block'] && $action === 'block') {
             // Only block if action is set to 'block'
             $flags = implode(', ', $detection['f'] ?? []);
             $this->enforce_block($ip, "Client detection (score: {$score}): {$flags}");
@@ -2959,7 +2959,12 @@ final class WebDecoy_Plugin
             $this->forward_to_ingest($detection, $ip, $collector);
         }
 
-        wp_send_json_success(['received' => true]);
+        $response = ['received' => true];
+        if (array_key_exists('input_evidence', $detection)) {
+            require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-input-timing.php';
+            $response['observations'] = [WebDecoy_Input_Timing::observe($detection['input_evidence'])];
+        }
+        wp_send_json_success($response);
     }
 
     /**

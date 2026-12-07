@@ -9,6 +9,8 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+require_once __DIR__ . '/class-webdecoy-input-timing.php';
+
 final class WebDecoy_Browser_Report
 {
     private const FLAGS = [
@@ -113,9 +115,11 @@ final class WebDecoy_Browser_Report
         if ($fp) {
             $report['fp'] = $fp;
         }
-        $input_evidence = self::input_evidence($detection['input_evidence'] ?? null);
-        if ($input_evidence) {
-            $report['input_evidence'] = $input_evidence;
+        if (array_key_exists('input_evidence', $detection)) {
+            $input_evidence = self::input_evidence($detection['input_evidence']);
+            if ($input_evidence !== []) {
+                $report['input_evidence'] = $input_evidence;
+            }
         }
         return $report;
     }
@@ -123,7 +127,8 @@ final class WebDecoy_Browser_Report
     /** Whether a caller supplied a structurally valid bounded action sample. */
     public static function has_action_windows(array $detection): bool
     {
-        return self::input_evidence($detection['input_evidence'] ?? null) !== [];
+        $evidence = self::input_evidence($detection['input_evidence'] ?? null);
+        return isset($evidence['behavioral']['actionWindows']);
     }
 
     /** Whether the relay should forward without local logging or enforcement. */
@@ -134,11 +139,31 @@ final class WebDecoy_Browser_Report
             && self::has_action_windows($detection);
     }
 
+    /** Whether a scoreless browser report contains only descriptive evidence. */
+    public static function is_observation_only(array $detection): bool
+    {
+        if (($detection['s'] ?? null) !== 0 || ($detection['f'] ?? null) !== []) {
+            return false;
+        }
+        if (self::has_action_windows($detection)) {
+            return true;
+        }
+        $value = $detection['input_evidence'] ?? null;
+        if (!WebDecoy_Input_Timing::has_summary($value)) {
+            return false;
+        }
+        $normalized = WebDecoy_Input_Timing::normalize($value);
+        return ($normalized['behavioral']['inputForensics']['keyTiming']['keydowns'] ?? 0) > 0;
+    }
+
     /** @return array<string,array<string,array<string,mixed>>> */
     private static function input_evidence($value): array
     {
+        $normalized = WebDecoy_Input_Timing::has_summary($value)
+            ? WebDecoy_Input_Timing::normalize($value)
+            : [];
         if (!is_array($value) || !is_array($value['behavioral'] ?? null)) {
-            return [];
+            return $normalized;
         }
         $sample = $value['behavioral']['actionWindows'] ?? null;
         if (!is_array($sample)
@@ -148,7 +173,7 @@ final class WebDecoy_Browser_Report
             || !is_bool($sample['truncated'] ?? null)
             || !is_array($sample['windows'] ?? null)
             || count($sample['windows']) > 48) {
-            return [];
+            return $normalized;
         }
 
         $kinds = ['click', 'key', 'scroll', 'touch'];
@@ -159,12 +184,12 @@ final class WebDecoy_Browser_Report
                 || !is_int($window['t'] ?? null) || $window['t'] < 0 || $window['t'] > 65535
                 || !in_array($window['kind'] ?? null, $kinds, true)
                 || !is_int($window['events'] ?? null) || $window['events'] < 0 || $window['events'] > 255) {
-                return [];
+                return $normalized;
             }
             $human = self::evidence_families($window['humanEvidenceFamilies'] ?? null, $families);
             $agent = self::evidence_families($window['agentEvidenceFamilies'] ?? null, $families);
             if ($human === null || $agent === null) {
-                return [];
+                return $normalized;
             }
             $windows[] = [
                 't' => $window['t'],
@@ -175,7 +200,7 @@ final class WebDecoy_Browser_Report
             ];
         }
         if ($windows === []) {
-            return [];
+            return $normalized;
         }
 
         $bounded = [
@@ -190,9 +215,10 @@ final class WebDecoy_Browser_Report
             $bounded['truncated'] = true;
         }
         if ($bounded['windows'] === []) {
-            return [];
+            return $normalized;
         }
-        return ['behavioral' => ['actionWindows' => $bounded]];
+        $normalized['behavioral']['actionWindows'] = $bounded;
+        return $normalized;
     }
 
     /** @return array<int,string>|null */

@@ -59,6 +59,24 @@ WordPress rejects an expired scanner nonce, the scanner fetches a current one
 and retries the report once. Keep this AJAX endpoint out of cache and purge
 cached HTML after upgrading so it loads the updated scanner.
 
+### Browser input observation coverage
+
+The storefront scanner can send bounded ordinary-input timing summaries and
+content-free control-handoff windows through the same signed-in WordPress AJAX
+relay. It never sends input values, individual keys, field names, selectors,
+coordinates, or page content. Observation-only reports do not enter the local
+WordPress detection log and cannot change its score, block action, or challenge
+decision. Connected sites can see server-validated observations in WebDecoy
+Cloud; missing, excluded, malformed, and insufficient evidence remains unknown.
+
+This coverage is limited to pages where `webdecoy-scanner.js` loads. The
+single-click proof-of-work interstitial cannot supply sufficient ordinary-input
+timing, and the separately bundled silent-clearance client has no WordPress
+observation relay, so both surfaces are explicitly unsupported rather than
+reported as clear. Checkout or cache layers that omit the scanner are likewise
+not covered. Paste, autofill, composition/IME, touch/pen, password, payment,
+one-time-code, and other sensitive or ambiguous input stays excluded or unknown.
+
 ## Development
 
 ### Prerequisites
