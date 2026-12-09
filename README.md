@@ -46,6 +46,8 @@ Three rapid synthetic failed orders. The fourth checkout attempt refused. Separa
 3. Upload the ZIP file and click **Install Now**
 4. Activate the plugin
 
+Connect a WebDecoy account if you want the central dashboard. [Start free](https://app.webdecoy.com/login?intent=signup&utm_source=github&utm_medium=readme&utm_campaign=wordpress-plugin&utm_content=hermes_github). Local reports in your WordPress dashboard need no WebDecoy account or API key.
+
 ## Coverage on cached pages
 
 A cache can answer the page request before WebDecoy's PHP detection or crawler
