@@ -1,13 +1,13 @@
 {
     "name": "WebDecoy – AI Crawler Analytics, Block AI Bots, Robots.txt & llms.txt",
     "slug": "webdecoy",
-    "version": "2.17.7",
+    "version": "2.17.8",
     "author": "<a href=\"https://webdecoy.com\">WebDecoy</a>",
     "author_profile": "https://webdecoy.com",
     "requires": "6.1",
     "tested": "7.2",
     "requires_php": "7.4",
-    "download_url": "https://cdn.webdecoy.com/wordpress/webdecoy-2.17.7.zip",
+    "download_url": "https://cdn.webdecoy.com/wordpress/webdecoy-2.17.8.zip",
     "sections": {
         "description": "<p>See the AI side of your traffic. WebDecoy shows which AI crawlers, AI agents and other bots read your site, whether they are who they say they are, and which AI assistants send people to your pages. Then choose what they may access. Free, on your own server, with no account.</p><h4>Key Features</h4><ul><li>AI crawler and bot counts on the dashboard and Statistics page, with DNS verification for major crawlers</li><li>Visits sent by ChatGPT, Perplexity, Claude, Gemini, Copilot and other AI assistants, by AI product and landing page</li><li>Automatic robots.txt: keep whole categories of bots out, kept current with each plugin update</li><li>llms.txt generator: publish an llms.txt of your pages and posts and see which AI crawlers read it</li><li>Block AI crawlers outright, with search engines unaffected</li><li>Invisible form protection, hidden bot traps and WooCommerce card-testing protection</li><li>Monitor mode by default: see what it would block before it blocks</li></ul>",
         "installation": "<ol><li>Upload the plugin files to <code>/wp-content/plugins/webdecoy</code></li><li>Activate the plugin through the Plugins menu</li><li>Tripwires and local protection are active out of the box \u2014 no API key required</li><li>Optionally go to WebDecoy &gt; Settings &gt; WebDecoy Cloud to connect for centralized monitoring and enforcement</li></ol>",
