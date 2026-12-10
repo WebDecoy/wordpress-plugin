@@ -1253,7 +1253,10 @@ final class WebDecoy_Plugin
         }
 
         // Detection continues in every suppressed state; only the 403 is withheld.
-        if ($blocker->is_blocked($ip) && !$this->enforcement_suppressed()) {
+        // A verified crawler the site allows is never held to an automatic IP
+        // block: Googlebot and Semrush Site Audit render pages in headless
+        // Chrome, and an earlier browser report could have blocked their IP.
+        if ($blocker->is_blocked($ip) && !$this->enforcement_suppressed() && !$this->is_allowed_good_bot()) {
             $this->block_request(__('Your IP has been blocked.', 'webdecoy'));
             return;
         }
@@ -1656,6 +1659,23 @@ final class WebDecoy_Plugin
     {
         $hours = (int) ($this->options['block_duration'] ?? 1);
         return $hours > 0 ? $hours : null;
+    }
+
+    /**
+     * Whether the current request is a good bot the site's settings allow,
+     * decided by the one detector path (WebDecoy_Detector::analyze), so the
+     * browser report and the IP-block check cannot disagree with it: a
+     * search engine passes only when "Allow search engine bots" is on and,
+     * for operators that publish reverse DNS, the address verifies.
+     */
+    private function is_allowed_good_bot(): bool
+    {
+        require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-detector.php';
+        $detector = new WebDecoy_Detector($this->options);
+        if ($detector->identify_bot() === null) {
+            return false;
+        }
+        return $detector->analyze()->isGoodBot();
     }
 
     /**
@@ -2948,7 +2968,12 @@ final class WebDecoy_Plugin
         // Check if should block based on score and action setting
         $action = $this->options['block_action'] ?? 'block';
 
-        if (!$observation_only && $score >= $this->options['min_score_to_block'] && $action === 'block') {
+        // A crawler that renders JavaScript (Googlebot, Semrush Site Audit)
+        // looks like headless Chrome to the browser scanner, because it is.
+        // Ask the same question the server-side check asks before blocking:
+        // is this a verified crawler the site's settings let through?
+        if (!$observation_only && $score >= $this->options['min_score_to_block'] && $action === 'block'
+            && !$this->is_allowed_good_bot()) {
             // Only block if action is set to 'block'
             $flags = implode(', ', $detection['f'] ?? []);
             $this->enforce_block($ip, "Client detection (score: {$score}): {$flags}");
