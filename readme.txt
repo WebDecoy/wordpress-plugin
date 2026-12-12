@@ -4,7 +4,7 @@ Donate link: https://webdecoy.com
 Tags: ai crawlers, block ai bots, gptbot, bot detection, llms.txt
 Requires at least: 6.1
 Tested up to: 7.2
-Stable tag: 2.17.8
+Stable tag: 2.17.9
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -275,6 +275,9 @@ The bundled good-bot list (sdk/src/GoodBotList.php) stores a documentation URL f
 8. Dashboard widget: local crawler counts, AI referrals and detection activity (demo data)
 
 == Changelog ==
+
+= 2.17.9 =
+* Improved: names 13 more bots and crawlers (482 in total), including Leikibot (DoubleVerify), Peer39, Intelligence X, FreeSerpAIBot, AIWebIndex and GEOTrus.
 
 = 2.17.8 =
 * Fixed: with "Allow search engine bots" on, a verified search engine or SEO crawler that renders pages (such as Googlebot or Semrush Site Audit) is no longer blocked by the browser scanner, and an earlier automatic block on its address no longer returns 403 to it. Google must still verify by reverse DNS.

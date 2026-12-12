@@ -1,5 +1,8 @@
 *** WebDecoy Bot Detection Changelog ***
 
+= 2.17.9 - 2026-12-12 =
+* Improved: names 13 more bots and crawlers (482 in total), including Leikibot (DoubleVerify), Peer39, Intelligence X, FreeSerpAIBot, AIWebIndex and GEOTrus.
+
 = 2.17.8 - 2026-12-10 =
 * Fixed: with "Allow search engine bots" on, a verified search engine or SEO crawler that renders pages (such as Googlebot or Semrush Site Audit) is no longer blocked by the browser scanner, and an earlier automatic block on its address no longer returns 403 to it. Google must still verify by reverse DNS.
 * New: the storefront scanner can relay bounded ordinary-input timing observations to WebDecoy Cloud without storing them in the local detection log or changing scores, blocking or challenges. Values, individual keys, field names, selectors and coordinates are never sent. Challenge, silent-clearance, checkout and scanner-free cache surfaces remain explicitly unsupported rather than reported as clear.
