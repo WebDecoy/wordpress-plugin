@@ -36,3 +36,20 @@ $t('reduces an unusual PHP version to what the endpoint accepts', function () us
 $t('never sends an empty version', function () use ($same) {
     $same('unknown', WebDecoy_Checkin::payload('', '6.7.1', '8.2.12')['version']);
 });
+
+$t('reports the enforcement mode and the Block AI crawlers setting when given', function () use ($same) {
+    $p = WebDecoy_Checkin::payload('2.18.0', '6.7.1', '8.2.12', 'block', true);
+    $same('block', $p['mode']);
+    $same(true, $p['blocks_ai_crawlers']);
+    $p = WebDecoy_Checkin::payload('2.18.0', '6.7.1', '8.2.12');
+    $same(false, array_key_exists('mode', $p), 'no mode when the caller cannot read settings');
+    $same(false, array_key_exists('blocks_ai_crawlers', $p));
+});
+
+$t('maps the plugin suppression answer to a check-in mode', function () use ($same) {
+    $same('block', WebDecoy_Checkin::mode(true, ''));
+    $same('monitor', WebDecoy_Checkin::mode(true, 'monitor'));
+    $same('disabled', WebDecoy_Checkin::mode(true, 'disabled'));
+    $same('disabled', WebDecoy_Checkin::mode(false, ''), 'detection switched off');
+    $same('suppressed', WebDecoy_Checkin::mode(true, 'proxy'));
+});
