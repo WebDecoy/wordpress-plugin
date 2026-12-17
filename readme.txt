@@ -13,7 +13,7 @@ See which AI crawlers like GPTBot and ClaudeBot visit your site, block AI bots, 
 
 == Description ==
 
-**See the AI side of your traffic.** Analytics tools built for people do not show you bots. WebDecoy does: which AI crawlers, AI agents and other bots read your site, whether they are who they say they are, and which AI assistants send people to your pages. Then choose what they may access.
+Open the WordPress dashboard for the last 24 hours. See known bots by name, AI crawler activity, and the evidence behind each identity. Counts cover requests that reach WordPress PHP.
 
 Everything below works on your own server, free, with no account or API key.
 
