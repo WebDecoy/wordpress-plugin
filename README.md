@@ -32,6 +32,7 @@ Three rapid synthetic failed orders. The fourth checkout attempt refused. Separa
 - **XML-RPC and REST API lockdown** -- Refuse `system.multicall` or XML-RPC entirely; limit the REST API to logged-in users with an allowlist of public routes
 - **Country and network blocking** -- Block countries or ASNs, permanently or until a date; free behind Cloudflare
 - **Payment webhooks never blocked** -- Stripe, PayPal, WooPayments, Mollie and other gateway callbacks skip every check
+- **Early blocking (opt-in)** -- A must-use plugin refuses blocked addresses before WordPress loads; never applies to wp-admin, logged-in users or allowlisted addresses
 - **Dashboard & statistics** -- Detection trends, threat breakdown, and recent activity
 
 ## Installation

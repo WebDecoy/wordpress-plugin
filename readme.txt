@@ -4,7 +4,7 @@ Donate link: https://webdecoy.com
 Tags: ai crawlers, block ai bots, gptbot, bot detection, llms.txt
 Requires at least: 6.1
 Tested up to: 7.2
-Stable tag: 2.18.0
+Stable tag: 2.19.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -95,6 +95,7 @@ Most attacks on a WordPress site never touch a page. They go straight to xmlrpc.
 * **REST API**: limit it to logged-in users, with a list of routes that stay public. WooCommerce checkout, embeds and common form plugins are on the list by default
 * **Countries and networks**: pick a country, or enter a network (ASN), and block it permanently or until a date you choose. Country blocking is free on sites behind Cloudflare; networks, and countries on other sites, use WebDecoy Cloud
 * **Payment callbacks are never blocked**: Stripe, PayPal, WooPayments, Mollie and other gateway webhooks skip every check, so a paid order is always marked paid
+* **Early blocking** (opt-in): addresses on your block list are refused by a small must-use plugin before WordPress, your theme and other plugins load, so a flood from blocked addresses barely touches your server. In our tests a refused request took about 3 ms instead of 11 ms on a WooCommerce site
 * Monitor mode applies here too: until you switch to blocking, these rules only count what they would have refused
 
 = More local controls =
@@ -244,6 +245,10 @@ Yes, under Settings > Tripwires > XML-RPC and REST API. Refusing system.multical
 
 Yes, under Settings > Rules > Block Countries and Networks. Pick a country or enter a network number (ASN, for example AS16509), and block it permanently or until a date. On sites behind Cloudflare, country blocking is free and uses the country Cloudflare attaches to each request, trusted only when the request really comes from Cloudflare. Network blocking, and country blocking on other sites, needs WebDecoy Cloud for the location data.
 
+= Can WebDecoy block bots before WordPress loads? =
+
+Yes, with Early blocking under Settings > Blocking. WebDecoy installs a small must-use plugin that refuses addresses on your block list before WordPress, your theme and other plugins load. It never applies to wp-admin, logged-in users, allowlisted addresses, payment callbacks or search engine crawlers, refuses nothing in monitor mode, and reads a block list signed with your site's secret keys so an edited file is ignored. Turning it off or deactivating WebDecoy removes the file. Not yet available on multisite.
+
 = Will it block Stripe, PayPal or other payment webhooks? =
 
 No. Callbacks from WooCommerce payment gateways (Stripe, PayPal, WooPayments, Mollie and gateways that use the WooCommerce or Easy Digital Downloads callback URL) skip every WebDecoy check, including IP blocks and REST API lockdown, so an order is never left unpaid because a webhook was refused. Developers can add routes with the `webdecoy_payment_webhook_routes` filter.
@@ -300,6 +305,10 @@ The bundled good-bot list (sdk/src/GoodBotList.php) stores a documentation URL f
 8. Dashboard widget: local crawler counts, AI referrals and detection activity (demo data)
 
 == Changelog ==
+
+= 2.19.0 =
+* New: early blocking (opt-in, Settings > Blocking). A must-use plugin refuses addresses on your block list before WordPress, themes and other plugins load. It never applies to wp-admin, logged-in users, allowlisted addresses, payment callbacks or search engine crawlers, refuses nothing in monitor mode, and is removed when turned off or when WebDecoy is deactivated. Single sites only for now.
+* Fixed: since 2.17.8 a blocked address could get past its block by sending the User-Agent of a crawler that cannot be verified by DNS, such as curl, Wget, or a monitoring or SEO tool. An IP block now lifts only for a crawler your settings allow whose address verifies by reverse and forward DNS, such as Googlebot or Bingbot. The browser scanner still never auto-blocks crawlers like Semrush Site Audit.
 
 = 2.18.0 =
 * New: XML-RPC and REST API lockdown. Refuse system.multicall (one request, hundreds of password guesses) or XML-RPC entirely, with an option to keep Jetpack connected, and limit the REST API to logged-in users with a list of routes that stay public, including WooCommerce checkout. New installs refuse system.multicall by default; upgrading sites keep both open until changed.
