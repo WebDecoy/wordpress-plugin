@@ -45,7 +45,25 @@
 
             // Filter rules repeater
             $(document).on('click', '#webdecoy-add-rule', this.addRule);
+            $(document).on('click', '#webdecoy-geo-country-add', this.addGeoCountry);
             $(document).on('click', '.webdecoy-remove-rule', this.removeRule);
+        },
+
+        /**
+         * Country picker: append the chosen code (and optional end date) as a
+         * line of the countries textarea, which is what gets saved.
+         */
+        addGeoCountry: function(e) {
+            e.preventDefault();
+            var code = $('#webdecoy-geo-country-picker').val();
+            if (!code) { return; }
+            var until = $('#webdecoy-geo-country-until').val();
+            var $area = $('#webdecoy_geo_block_countries');
+            var lines = ($area.val() || '').split(/\r?\n/).filter(function(l) {
+                return l.trim() !== '' && l.trim().split(/\s+/)[0].toUpperCase() !== code;
+            });
+            lines.push(until ? code + ' until ' + until : code);
+            $area.val(lines.join('\n'));
         },
 
         /**

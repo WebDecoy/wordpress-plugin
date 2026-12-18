@@ -54,6 +54,7 @@ require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-diagnostics.php';
 // Pure decisions plus defaults that load_options() reads, so it loads here too.
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-api-lockdown.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-payment-webhooks.php';
+require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-geo-rules.php';
 
 // Load the SDK (bundled)
 $webdecoy_sdk_paths = [
@@ -315,6 +316,12 @@ final class WebDecoy_Plugin
             // Each entry: ['expression'=>string, 'action'=>'block'|'throttle',
             // 'dry_run'=>bool, 'name'=>string]. Empty by default.
             'filter_rules' => [],
+
+            // Country and network (ASN) blocking, compiled into one filter
+            // rule by WebDecoy_Geo_Rules. Each entry: ['value'=>'CN'|16509,
+            // 'until'=>'YYYY-MM-DD'|'']. Empty by default.
+            'geo_block_countries' => [],
+            'geo_block_asns' => [],
 
             // Form Protection
             'protect_comments' => true,
@@ -1564,6 +1571,28 @@ final class WebDecoy_Plugin
             }
         }
 
+        // Country and network blocking: one rule compiled from the picker, so
+        // it shares the engine, the monitor-mode gate and the block page.
+        $today = gmdate('Y-m-d');
+        $geo = WebDecoy_Geo_Rules::expression(
+            WebDecoy_Geo_Rules::active(is_array($this->options['geo_block_countries'] ?? null) ? $this->options['geo_block_countries'] : [], $today),
+            WebDecoy_Geo_Rules::active(is_array($this->options['geo_block_asns'] ?? null) ? $this->options['geo_block_asns'] : [], $today)
+        );
+        if ($geo !== '') {
+            try {
+                $rules[] = new \WebDecoy\Rules\FilterRule([
+                    'expression' => $geo,
+                    'name' => 'Country and network block',
+                    'action' => \WebDecoy\Rules\RuleResult::DENY,
+                    'dryRun' => false,
+                ]);
+                $this->rules_need_enrichment = true;
+            } catch (\Throwable $e) {
+                // Built from validated codes, so unreachable; never fatal a request.
+                unset($e);
+            }
+        }
+
         // Rate limiting runs last: a deterministic tripwire/filter DENY should
         // win over a THROTTLE for the same request.
         if (!empty($this->options['rate_limit_enabled'])) {
@@ -1736,11 +1765,18 @@ final class WebDecoy_Plugin
             $headers['cookie'] = sanitize_text_field(wp_unslash($_SERVER['HTTP_COOKIE']));
         }
 
-        // Fetch IP enrichment only when a filter rule needs it (premium only).
+        // Fetch IP enrichment only when a filter rule needs it: WebDecoy Cloud
+        // on a connected plan, else the country Cloudflare attests (see
+        // WebDecoy_Geo_Rules for why the header is trusted only from Cloudflare).
         $enrichment = null;
-        if ($this->rules_need_enrichment && $this->is_premium()) {
-            $enricher = new WebDecoy_IP_Enrichment((string) $this->options['api_key']);
-            $enrichment = $enricher->enrich($ip);
+        if ($this->rules_need_enrichment) {
+            if ($this->is_premium()) {
+                $enricher = new WebDecoy_IP_Enrichment((string) $this->options['api_key']);
+                $enrichment = $enricher->enrich($ip);
+            }
+            if ($enrichment === null) {
+                $enrichment = $this->cloudflare_country_enrichment();
+            }
         }
 
         return new \WebDecoy\Rules\RuleContext(
@@ -1751,6 +1787,26 @@ final class WebDecoy_Plugin
             $headers,
             null,
             $enrichment
+        );
+    }
+
+    /**
+     * Country from Cloudflare's CF-IPCountry header, trusted only when the site
+     * is set as behind Cloudflare and this connection came from a Cloudflare
+     * address.
+     *
+     * @return array<string, array<string, string>>|null
+     */
+    private function cloudflare_country_enrichment(): ?array
+    {
+        // phpcs:ignore WordPressVIPMinimum.Variables.ServerVariables.UserControlledHeaders, WordPressVIPMinimum.Variables.RestrictedVariables.cache_constraints___SERVER__REMOTE_ADDR__ -- Compared against Cloudflare's published ranges to decide whether CF-IPCountry can be trusted; never stored.
+        $remote = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : '';
+        // phpcs:ignore WordPressVIPMinimum.Variables.ServerVariables.UserControlledHeaders -- Trusted only from a Cloudflare connection, checked above.
+        $header = isset($_SERVER['HTTP_CF_IPCOUNTRY']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_CF_IPCOUNTRY'])) : '';
+        return WebDecoy_Geo_Rules::cloudflare_enrichment(
+            !empty($this->options['behind_cloudflare']),
+            \WebDecoy\SignalCollector::ipInRanges($remote, self::CLOUDFLARE_RANGES),
+            $header
         );
     }
 
@@ -2794,6 +2850,12 @@ final class WebDecoy_Plugin
             ? WebDecoy_Api_Lockdown::sanitize_public_routes($input['rest_public_routes'])
             : (is_array($this->options['rest_public_routes'] ?? null) ? $this->options['rest_public_routes'] : WebDecoy_Api_Lockdown::DEFAULT_PUBLIC_ROUTES);
         $sanitized['filter_rules'] = $this->sanitize_filter_rules($input['filter_rules'] ?? []);
+        // A save that does not carry the fields keeps the stored lists.
+        foreach (['geo_block_countries' => 'parse_countries', 'geo_block_asns' => 'parse_asns'] as $geo_key => $parser) {
+            $sanitized[$geo_key] = array_key_exists($geo_key, $input)
+                ? WebDecoy_Geo_Rules::$parser($input[$geo_key])
+                : (is_array($this->options[$geo_key] ?? null) ? $this->options[$geo_key] : []);
+        }
 
         // Form Protection
         $sanitized['protect_comments'] = !empty($input['protect_comments']);

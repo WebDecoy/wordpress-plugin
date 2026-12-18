@@ -426,6 +426,58 @@ $wd_entitlements = class_exists('WebDecoy_Cloud_Connect') ? WebDecoy_Cloud_Conne
             $has_api_key = !empty($options['api_key']);
             ?>
             <div id="tab-rules-tab" class="webdecoy-tab-content">
+                <?php
+                $wd_geo_countries = is_array($options['geo_block_countries'] ?? null) ? $options['geo_block_countries'] : [];
+                $wd_geo_asns = is_array($options['geo_block_asns'] ?? null) ? $options['geo_block_asns'] : [];
+                $wd_geo_cloud = $this->is_premium();
+                $wd_geo_cf = !empty($options['behind_cloudflare']);
+                $wd_geo_locale = function_exists('get_user_locale') ? get_user_locale() : 'en';
+                ?>
+                <h2><?php esc_html_e('Block Countries and Networks', 'webdecoy'); ?></h2>
+                <p class="description">
+                    <?php esc_html_e('Refuse visitors from the countries or networks (ASNs) you list, optionally until a date. These run as a rule, so monitor mode counts them as withheld instead of blocking.', 'webdecoy'); ?>
+                </p>
+                <?php if ($wd_geo_cloud) : ?>
+                    <p class="description"><?php esc_html_e('Countries and networks are looked up by WebDecoy Cloud.', 'webdecoy'); ?></p>
+                <?php elseif ($wd_geo_cf) : ?>
+                    <p class="description"><?php esc_html_e('Countries come from Cloudflare (the CF-IPCountry header, trusted only on connections from Cloudflare). Network (ASN) blocking needs a WebDecoy Cloud plan.', 'webdecoy'); ?></p>
+                <?php else : ?>
+                    <p class="description webdecoy-error-text"><?php esc_html_e('No country data yet: turn on "Behind Cloudflare" if Cloudflare is in front of this site, or connect a WebDecoy Cloud plan. Until then these lists match no one.', 'webdecoy'); ?></p>
+                <?php endif; ?>
+
+                <table class="form-table">
+                    <tr>
+                        <th scope="row"><label for="webdecoy_geo_block_countries"><?php esc_html_e('Countries', 'webdecoy'); ?></label></th>
+                        <td>
+                            <p>
+                                <select id="webdecoy-geo-country-picker" aria-label="<?php esc_attr_e('Country to add', 'webdecoy'); ?>">
+                                    <?php
+                                    $wd_geo_names = [];
+                                    foreach (WebDecoy_Geo_Rules::COUNTRY_CODES as $wd_code) {
+                                        $wd_geo_names[$wd_code] = WebDecoy_Geo_Rules::country_name($wd_code, $wd_geo_locale);
+                                    }
+                                    asort($wd_geo_names, SORT_NATURAL | SORT_FLAG_CASE);
+                                    foreach ($wd_geo_names as $wd_code => $wd_name) :
+                                        ?>
+                                        <option value="<?php echo esc_attr($wd_code); ?>"><?php echo esc_html($wd_name . ' (' . $wd_code . ')'); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <input type="date" id="webdecoy-geo-country-until" aria-label="<?php esc_attr_e('Block until (optional)', 'webdecoy'); ?>" />
+                                <button type="button" class="button" id="webdecoy-geo-country-add" data-target="webdecoy_geo_block_countries"><?php esc_html_e('Add', 'webdecoy'); ?></button>
+                            </p>
+                            <textarea id="webdecoy_geo_block_countries" name="webdecoy_options[geo_block_countries]" rows="4" cols="40" class="code"><?php echo esc_textarea(WebDecoy_Geo_Rules::to_text($wd_geo_countries)); ?></textarea>
+                            <p class="description"><?php esc_html_e('One per line: a two-letter country code, optionally followed by "until YYYY-MM-DD" (UTC). The block ends after that day.', 'webdecoy'); ?></p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="webdecoy_geo_block_asns"><?php esc_html_e('Networks (ASN)', 'webdecoy'); ?></label></th>
+                        <td>
+                            <textarea id="webdecoy_geo_block_asns" name="webdecoy_options[geo_block_asns]" rows="3" cols="40" class="code" placeholder="AS14061&#10;AS16276 until 2027-03-31"><?php echo esc_textarea(WebDecoy_Geo_Rules::to_text($wd_geo_asns, true)); ?></textarea>
+                            <p class="description"><?php esc_html_e('One per line, such as AS14061, optionally followed by "until YYYY-MM-DD". Useful for hosting networks that send scrapers. Needs a WebDecoy Cloud plan.', 'webdecoy'); ?></p>
+                        </td>
+                    </tr>
+                </table>
+
                 <h2><?php esc_html_e('Filter Rules', 'webdecoy'); ?></h2>
                 <p class="description">
                     <?php esc_html_e('Write expression-based rules evaluated on every request, in order, before scoring. The first matching Block/Throttle rule wins. Example expressions:', 'webdecoy'); ?>
@@ -442,7 +494,7 @@ $wd_entitlements = class_exists('WebDecoy_Cloud_Connect') ? WebDecoy_Cloud_Conne
                 </p>
                 <?php if (!$has_api_key) : ?>
                     <p class="description webdecoy-error-text">
-                        <?php esc_html_e('Note: ip.* fields require a WebDecoy Cloud API key (for IP enrichment). Without one, ip.* conditions are always false; req.* rules still work.', 'webdecoy'); ?>
+                        <?php esc_html_e('Note: ip.* fields require a WebDecoy Cloud API key (for IP enrichment). Without one, ip.* conditions are always false, except ip.country on a site behind Cloudflare; req.* rules still work.', 'webdecoy'); ?>
                     </p>
                 <?php endif; ?>
 
