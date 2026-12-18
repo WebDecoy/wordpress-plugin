@@ -234,6 +234,9 @@ class WebDecoy_Activator
             // which keeps upgraded sites on 'open' so an update changes nothing.
             'xmlrpc_mode' => 'limit',
             'firewall_enabled' => true,
+            'header_nosniff' => true,
+            'header_referrer' => true,
+            'header_frame' => true,
 
             // Blocking Settings
             // Monitor mode on by default: detect and log everything, block nothing,

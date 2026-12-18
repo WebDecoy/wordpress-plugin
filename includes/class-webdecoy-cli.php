@@ -64,6 +64,11 @@ class WebDecoy_CLI_Command
         'xmlrpc_allow_jetpack' => ['type' => 'bool'],
         'rest_access'          => ['type' => 'enum', 'values' => ['open', 'logged_in']],
         'firewall_enabled'     => ['type' => 'bool'],
+        'header_nosniff'       => ['type' => 'bool'],
+        'header_referrer'      => ['type' => 'bool'],
+        'header_frame'         => ['type' => 'bool'],
+        'header_hsts'          => ['type' => 'bool'],
+        'header_csp'           => ['type' => 'bool'],
         'early_blocking'       => ['type' => 'bool'],
     ];
 
