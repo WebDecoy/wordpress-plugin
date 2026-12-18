@@ -278,6 +278,7 @@ The bundled good-bot list (sdk/src/GoodBotList.php) stores a documentation URL f
 
 = 2.17.10 =
 * Improved: names 13 more bots and crawlers (495 in total), including NewsHuntBot, HaloBot (HaloScan), MirendilBot, DVbot (DoubleVerify), GrapescaleBot and TLDWPTechBot.
+* Improved: on connected sites, the hourly check-in also reports whether the plugin is set to monitor or block and whether Block AI crawlers is on, so WebDecoy Cloud can show if the site refuses anything. Nothing about visitors is sent.
 
 = 2.17.9 =
 * Improved: names 13 more bots and crawlers (482 in total), including Leikibot (DoubleVerify), Peer39, Intelligence X, FreeSerpAIBot, AIWebIndex and GEOTrus.
