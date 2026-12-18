@@ -101,6 +101,7 @@ Most attacks on a WordPress site never touch a page. They go straight to xmlrpc.
 
 * User-agent and header checks, browser automation signals, and behavior analysis
 * Rate limits, expiring IP or CIDR blocks, and an IP allowlist
+* Early blocking (opt-in): blocked addresses are refused by a small must-use plugin before WordPress, themes and other plugins load, so server load stays flat during an attack. Never applies to wp-admin, logged-in users, allowlisted addresses or payment callbacks
 * XML-RPC and REST API lockdown, and country and network (ASN) blocking with optional end dates (see above)
 * Request counts for blocks, throttles, challenges, and withheld enforcement
 * Detection history, blocked IP management, and CSV export

@@ -126,6 +126,27 @@ class WebDecoy_Request_Counts
         }
     }
 
+    /**
+     * Add hits counted outside a normal request, such as refusals the early
+     * blocking gate made before WordPress loaded.
+     */
+    public static function add(string $bucket, string $outcome, int $hits): void
+    {
+        if ($hits <= 0 || !isset(self::PRIORITIES[$outcome]) || !preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:00:00$/', $bucket) || !self::ready()) {
+            return;
+        }
+        global $wpdb;
+        $table = esc_sql(self::table());
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Plugin-owned outcome counters; writes must persist.
+        $wpdb->query($wpdb->prepare(
+            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Identifier derives only from the trusted WordPress table prefix; values remain prepared.
+            "INSERT INTO {$table} (bucket, outcome, hits) VALUES (%s, %s, %d) ON DUPLICATE KEY UPDATE hits = hits + VALUES(hits)",
+            $bucket,
+            $outcome,
+            $hits
+        ));
+    }
+
     /** UTC calendar days, including today. No rolling/calendar window mismatch. */
     public static function window(int $days, ?int $now = null): array
     {

@@ -57,6 +57,7 @@ class WebDecoy_CLI_Command
         'xmlrpc_mode'          => ['type' => 'enum', 'values' => ['open', 'limit', 'off']],
         'xmlrpc_allow_jetpack' => ['type' => 'bool'],
         'rest_access'          => ['type' => 'enum', 'values' => ['open', 'logged_in']],
+        'early_blocking'       => ['type' => 'bool'],
     ];
 
     /**
@@ -116,6 +117,7 @@ class WebDecoy_CLI_Command
             ['field' => 'active_blocks', 'value' => (string) $active_blocks],
             ['field' => 'allowlist_entries', 'value' => (string) count((array) ($options['ip_allowlist'] ?? []))],
             ['field' => 'log_retention_days', 'value' => (string) WebDecoy_Runtime_Config::log_retention_days()],
+            ['field' => 'early_blocking', 'value' => WebDecoy_Early_Blocking::describe(WebDecoy_Early_Blocking::status(is_array($options) ? $options : []))],
         ];
         \WP_CLI\Utils\format_items('table', $rows, ['field', 'value']);
     }

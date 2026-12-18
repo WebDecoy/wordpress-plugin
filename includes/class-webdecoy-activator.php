@@ -323,6 +323,14 @@ class WebDecoy_Activator
     {
         global $wpdb;
 
+        // Early blocking files live outside the plugin folder.
+        if (!class_exists('WebDecoy_Early_Gate', false)) {
+            require_once __DIR__ . '/class-webdecoy-early-gate.php';
+        }
+        require_once __DIR__ . '/class-webdecoy-early-blocking.php';
+        WebDecoy_Early_Blocking::remove_files();
+        delete_option(WebDecoy_Early_Blocking::SYNCED_OPTION);
+
         // Drop tables
         $tables = [
             $wpdb->prefix . 'webdecoy_blocked_ips',

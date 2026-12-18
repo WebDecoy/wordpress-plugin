@@ -916,6 +916,21 @@ $wd_entitlements = class_exists('WebDecoy_Cloud_Connect') ? WebDecoy_Cloud_Conne
                         </td>
                     </tr>
                     <tr>
+                        <th scope="row"><?php esc_html_e('Early Blocking', 'webdecoy'); ?></th>
+                        <td>
+                            <label>
+                                <input type="checkbox" name="webdecoy_options[early_blocking]" value="1" <?php checked(!empty($options['early_blocking'])); ?>>
+                                <?php esc_html_e('Refuse blocked IP addresses before WordPress loads', 'webdecoy'); ?>
+                            </label>
+                            <p class="description">
+                                <?php esc_html_e('A blocked address normally costs a full WordPress page load before it is refused. With this on, a small must-use plugin refuses it first, so server load stays flat during an attack. It only refuses addresses on your Blocked IPs list, only in blocking mode, and never on wp-admin, for logged-in users, for allowlisted addresses, for payment provider callbacks or for search engine crawlers. Turning this off or deactivating WebDecoy removes the file.', 'webdecoy'); ?>
+                            </p>
+                            <?php if (!empty($options['early_blocking'])) : ?>
+                            <p class="description"><strong><?php echo esc_html(WebDecoy_Early_Blocking::describe(WebDecoy_Early_Blocking::status($options))); ?></strong></p>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                    <tr>
                         <th scope="row">
                             <label for="webdecoy_block_action"><?php esc_html_e('Block Action', 'webdecoy'); ?></label>
                         </th>

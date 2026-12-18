@@ -327,6 +327,9 @@ class WebDecoy_Actor_Feed
         foreach ((array) $rows as $ip) {
             wp_cache_delete('webdecoy_blocked_' . $ip, 'webdecoy');
         }
+        if ($deleted > 0 && class_exists('WebDecoy_Blocker')) {
+            WebDecoy_Blocker::blocks_changed();
+        }
         return $deleted;
     }
 
