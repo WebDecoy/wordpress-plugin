@@ -57,6 +57,7 @@ class WebDecoy_CLI_Command
         'xmlrpc_mode'          => ['type' => 'enum', 'values' => ['open', 'limit', 'off']],
         'xmlrpc_allow_jetpack' => ['type' => 'bool'],
         'rest_access'          => ['type' => 'enum', 'values' => ['open', 'logged_in']],
+        'firewall_enabled'     => ['type' => 'bool'],
         'early_blocking'       => ['type' => 'bool'],
     ];
 

@@ -33,6 +33,7 @@ Three rapid synthetic failed orders. The fourth checkout attempt refused. Separa
 - **Country and network blocking** -- Block countries or ASNs, permanently or until a date; free behind Cloudflare
 - **Payment webhooks never blocked** -- Stripe, PayPal, WooPayments, Mollie and other gateway callbacks skip every check
 - **Early blocking (opt-in)** -- A must-use plugin refuses blocked addresses before WordPress loads; never applies to wp-admin, logged-in users or allowlisted addresses
+- **Firewall rules** -- Refuses .env/.git/credential probes, config backups, SQL dumps, phpinfo, web shells, path traversal and SQL/script/command injection in the query string
 - **Dashboard & statistics** -- Detection trends, threat breakdown, and recent activity
 
 ## Installation

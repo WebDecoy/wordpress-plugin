@@ -418,6 +418,36 @@ $wd_entitlements = class_exists('WebDecoy_Cloud_Connect') ? WebDecoy_Cloud_Conne
                         </td>
                     </tr>
                 </table>
+
+                <?php $wd_fw_active = WebDecoy_Firewall_Settings::active_groups($options['firewall_disabled_groups'] ?? []); ?>
+                <h3><?php esc_html_e('Firewall Rules', 'webdecoy'); ?></h3>
+                <p class="description">
+                    <?php esc_html_e('Refuse requests whose address is an exploit attempt or a hunt for secrets, before WordPress hands them to any plugin or theme code: .env and credential files, configuration backups, database dumps, phpinfo pages, web shells, PHP in the uploads folder, path traversal, and SQL, script or command injection in the query string. A refused address is blocked for the block duration, like a tripwire hit. Logged-in editors and administrators, allowlisted addresses and payment callbacks are never checked.', 'webdecoy'); ?>
+                    <?php if (!empty($options['monitor_mode'])) : ?>
+                        <strong><?php esc_html_e('Monitor mode is on: matches are recorded and counted as withheld, and requests still go through.', 'webdecoy'); ?></strong>
+                    <?php endif; ?>
+                </p>
+                <table class="form-table">
+                    <tr>
+                        <th scope="row"><?php esc_html_e('Firewall', 'webdecoy'); ?></th>
+                        <td>
+                            <label>
+                                <input type="checkbox" name="webdecoy_options[firewall_enabled]" value="1" <?php checked(!empty($options['firewall_enabled'])); ?> />
+                                <?php esc_html_e('Refuse exploit and secret-probe requests', 'webdecoy'); ?>
+                            </label>
+                            <input type="hidden" name="webdecoy_options[firewall_groups_present]" value="1" />
+                            <fieldset style="margin-top:8px">
+                                <?php foreach (\WebDecoy\Rules\FirewallRule::GROUPS as $wd_fw_key => $wd_fw_group) : ?>
+                                    <label style="display:block">
+                                        <input type="checkbox" name="webdecoy_options[firewall_groups][]" value="<?php echo esc_attr($wd_fw_key); ?>" <?php checked(in_array($wd_fw_key, $wd_fw_active, true)); ?> />
+                                        <?php echo esc_html(WebDecoy_Firewall_Settings::label($wd_fw_key)); ?>
+                                    </label>
+                                <?php endforeach; ?>
+                            </fieldset>
+                            <p class="description"><?php esc_html_e('Every match is listed on the Detections page with the rule that caught it. Turn a group off if it ever catches something legitimate on your site.', 'webdecoy'); ?></p>
+                        </td>
+                    </tr>
+                </table>
             </div>
 
             <!-- Rules Tab -->
