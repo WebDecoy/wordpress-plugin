@@ -4,7 +4,7 @@ Donate link: https://webdecoy.com
 Tags: ai crawlers, block ai bots, gptbot, bot detection, llms.txt
 Requires at least: 6.1
 Tested up to: 7.2
-Stable tag: 2.17.10
+Stable tag: 2.18.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -22,7 +22,7 @@ Everything below works on your own server, free, with no account or API key.
 * **Dashboard widget**: known bot visits in the last 24 hours, with AI crawlers and agents counted separately and the busiest bots by name
 * **AI Traffic & Analytics page**: crawler timelines, bot-type breakdowns, ranked agents and AI-referral charts, with a 7- or 30-day UTC calendar view. Expand the details to see each bot, its operator and type (AI training crawler, AI search crawler, AI agent, AI assistant, search engine, SEO tool, scraper and more)
 * **Real or fake**: Googlebot, Bingbot, Applebot, DuckDuckBot, Yandex, Baidu and the major social crawlers are checked with reverse and forward DNS. A visitor using one of those names from someone else's address is flagged as an impersonator. Other bots are labelled as identified by name only, so you know how far to trust it.
-* **Named from a shared registry** of more than 230 crawlers, AI agents and bot tools, updated with each plugin release
+* **Named from a shared registry** of more than 490 crawlers, AI agents and bot tools, updated with each plugin release
 
 = 2. See which AI assistants send you visitors =
 
@@ -87,12 +87,21 @@ Every form WebDecoy protects works without a visible challenge. Instead of askin
 
 Registration spam and comment spam are the same disease: automation pointed at your forms. WebDecoy puts invisible honeypot fields on comment, login, and registration forms, scores each submission's behavior, and adds login brute force protection with rate limiting on top. Real visitors notice nothing; the fake accounts and spam comments stop arriving.
 
+= Lock down XML-RPC, the REST API and whole countries =
+
+Most attacks on a WordPress site never touch a page. They go straight to xmlrpc.php and the REST API, and they come from a handful of countries and hosting networks you have no customers in. WebDecoy closes those doors without breaking the things that need them:
+
+* **XML-RPC**: leave it open, refuse system.multicall (one request that tries hundreds of passwords), or turn XML-RPC off. Jetpack can keep its connection when you allow it
+* **REST API**: limit it to logged-in users, with a list of routes that stay public. WooCommerce checkout, embeds and common form plugins are on the list by default
+* **Countries and networks**: pick a country, or enter a network (ASN), and block it permanently or until a date you choose. Country blocking is free on sites behind Cloudflare; networks, and countries on other sites, use WebDecoy Cloud
+* **Payment callbacks are never blocked**: Stripe, PayPal, WooPayments, Mollie and other gateway webhooks skip every check, so a paid order is always marked paid
+* Monitor mode applies here too: until you switch to blocking, these rules only count what they would have refused
+
 = More local controls =
 
 * User-agent and header checks, browser automation signals, and behavior analysis
 * Rate limits, expiring IP or CIDR blocks, and an IP allowlist
-* XML-RPC and REST API lockdown: refuse system.multicall (one request, hundreds of password guesses) or XML-RPC entirely, and limit the REST API to logged-in users with a list of routes that stay public, such as WooCommerce checkout
-* Country and network (ASN) blocking from a picker, each with an optional end date. Countries work free on sites behind Cloudflare; networks, and countries elsewhere, use WebDecoy Cloud
+* XML-RPC and REST API lockdown, and country and network (ASN) blocking with optional end dates (see above)
 * Request counts for blocks, throttles, challenges, and withheld enforcement
 * Detection history, blocked IP management, and CSV export
 
@@ -226,6 +235,18 @@ Yes, if you turn it on under Settings > Good Bots > llms.txt. WordPress then ans
 
 Yes, two ways. Automatic robots.txt (Settings > Good Bots) asks every known AI training crawler to stay away, and stays current as new ones are named. Block AI crawlers refuses AI training crawlers and AI agents (GPTBot, ClaudeBot, Bytespider, CCBot, and others) outright, including ones that ignore robots.txt, without affecting search engine crawlers. AI search crawlers such as PerplexityBot and OAI-SearchBot are treated like search engines and stay allowed. Enable this in Settings > Good Bots.
 
+= Can I disable XML-RPC or lock down the REST API? =
+
+Yes, under Settings > Tripwires > XML-RPC and REST API. Refusing system.multicall stops the brute-force trick that packs hundreds of password guesses into one request while leaving the rest of XML-RPC working; turning XML-RPC off refuses it entirely, with an option to keep Jetpack connected. The REST API can be limited to logged-in users, with a list of routes that stay public so WooCommerce checkout and contact forms keep working. New installs refuse system.multicall by default. Sites upgrading from an earlier version keep both open until you change them.
+
+= Can I block visitors from a country or hosting network? =
+
+Yes, under Settings > Rules > Block Countries and Networks. Pick a country or enter a network number (ASN, for example AS16509), and block it permanently or until a date. On sites behind Cloudflare, country blocking is free and uses the country Cloudflare attaches to each request, trusted only when the request really comes from Cloudflare. Network blocking, and country blocking on other sites, needs WebDecoy Cloud for the location data.
+
+= Will it block Stripe, PayPal or other payment webhooks? =
+
+No. Callbacks from WooCommerce payment gateways (Stripe, PayPal, WooPayments, Mollie and gateways that use the WooCommerce or Easy Digital Downloads callback URL) skip every WebDecoy check, including IP blocks and REST API lockdown, so an order is never left unpaid because a webhook was refused. Developers can add routes with the `webdecoy_payment_webhook_routes` filter.
+
 = Does it work with WooCommerce? =
 
 Yes. WebDecoy includes specialized carding protection for WooCommerce including checkout velocity limiting, card testing detection, and automatic fraud blocking. Compatible with both classic checkout and WooCommerce Blocks.
@@ -278,6 +299,12 @@ The bundled good-bot list (sdk/src/GoodBotList.php) stores a documentation URL f
 8. Dashboard widget: local crawler counts, AI referrals and detection activity (demo data)
 
 == Changelog ==
+
+= 2.18.0 =
+* New: XML-RPC and REST API lockdown. Refuse system.multicall (one request, hundreds of password guesses) or XML-RPC entirely, with an option to keep Jetpack connected, and limit the REST API to logged-in users with a list of routes that stay public, including WooCommerce checkout. New installs refuse system.multicall by default; upgrading sites keep both open until changed.
+* New: country and network (ASN) blocking on the Rules tab, each entry permanent or with an end date. Free on sites behind Cloudflare, using the country Cloudflare attaches to requests that really come from Cloudflare; networks, and countries on other sites, use WebDecoy Cloud.
+* New: payment provider callbacks (Stripe, PayPal, WooPayments, Mollie and other WooCommerce gateways) are never blocked, even from a blocked address or with the REST API locked down. Add routes with the `webdecoy_payment_webhook_routes` filter.
+* All three follow monitor mode: until you switch to blocking, refusals are only counted.
 
 = 2.17.10 =
 * Improved: names 13 more bots and crawlers (495 in total), including NewsHuntBot, HaloBot (HaloScan), MirendilBot, DVbot (DoubleVerify), GrapescaleBot and TLDWPTechBot.

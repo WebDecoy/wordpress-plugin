@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/badge/License-GPLv2%2B-green.svg)](https://www.gnu.org/licenses/gpl-2.0.html)
 [![CI](https://github.com/WebDecoy/wordpress-plugin/actions/workflows/ci.yml/badge.svg)](https://github.com/WebDecoy/wordpress-plugin/actions)
 
-Detect bots, protect WordPress forms and WooCommerce checkout, and identify AI crawler traffic. Local protection works without a WebDecoy account or API key. Start in monitor mode, inspect the evidence, and test your site before enabling enforcement.
+Detect bots, identify AI crawler traffic, and protect WordPress forms, logins, XML-RPC, the REST API and WooCommerce checkout. Local protection works without a WebDecoy account or API key. Start in monitor mode, inspect the evidence, and test your site before enabling enforcement.
 
 **[Install WebDecoy from WordPress.org →](https://wordpress.org/plugins/webdecoy/)** · [WordPress setup walkthrough](https://webdecoy.com/wordpress/)
 
@@ -29,6 +29,9 @@ Three rapid synthetic failed orders. The fourth checkout attempt refused. Separa
 - **Rate limiting** -- Automatic blocking with configurable thresholds
 - **IP blocking** -- Individual and CIDR ranges, IPv4/IPv6, with optional expiration
 - **WooCommerce integration** -- Checkout protection against carding attacks
+- **XML-RPC and REST API lockdown** -- Refuse `system.multicall` or XML-RPC entirely; limit the REST API to logged-in users with an allowlist of public routes
+- **Country and network blocking** -- Block countries or ASNs, permanently or until a date; free behind Cloudflare
+- **Payment webhooks never blocked** -- Stripe, PayPal, WooPayments, Mollie and other gateway callbacks skip every check
 - **Dashboard & statistics** -- Detection trends, threat breakdown, and recent activity
 
 ## Installation
@@ -36,7 +39,7 @@ Three rapid synthetic failed orders. The fourth checkout attempt refused. Separa
 ### From WordPress.org
 
 1. Go to **Plugins > Add New** in your WordPress admin
-2. Search for "WebDecoy Bot Detection"
+2. Search for "WebDecoy"
 3. Click **Install Now**, then **Activate**
 
 ### Manual Installation
