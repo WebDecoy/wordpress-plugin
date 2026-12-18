@@ -199,8 +199,9 @@ final class WebDecoy_Early_Gate
             return 'error';
         }
 
-        // A crawler the site's settings allow is verified in WordPress, where
-        // an automatic block on its address does not apply to it.
+        // A crawler the site's settings allow and that publishes DNS to check
+        // is verified in WordPress, where a block on a verified address does
+        // not apply to it.
         if ($ua !== '' && self::is_allowed_bot($ua, is_array($rules['bots'] ?? null) ? $rules['bots'] : [])) {
             return 'good_bot';
         }
@@ -277,9 +278,10 @@ final class WebDecoy_Early_Gate
     }
 
     /**
-     * Whether the plugin would let this user agent past an IP block: the same
-     * category decision as BotDetector::shouldAllowBot(), from the settings
-     * baked into the rules. Missing settings mean allow, so the request goes on.
+     * Whether WordPress might let this user agent past an IP block: a crawler
+     * with a DNS verification rule, in a category the site allows (the same
+     * decision as BotDetector::shouldAllowBot(), from the settings baked into
+     * the rules). WordPress then checks DNS. Missing settings mean allow.
      *
      * @param array<string,mixed> $bots allow_search_engines, allow_social_bots, block_ai_crawlers, custom_allowlist
      */
@@ -291,8 +293,11 @@ final class WebDecoy_Early_Gate
             }
             self::load_plugin_file('sdk/src/GoodBotList.php');
         }
-        $bot = (new \WebDecoy\GoodBotList())->identify($ua);
-        if ($bot === null) {
+        $list = new \WebDecoy\GoodBotList();
+        $bot = $list->identify($ua);
+        // Without a DNS rule WordPress cannot verify the claim and refuses
+        // the block's address anyway (WebDecoy_Detector::passes_ip_block).
+        if ($bot === null || !$list->requiresVerification($bot['id'])) {
             return false;
         }
         if (in_array($bot['name'], (array) ($bots['custom_allowlist'] ?? []), true)) {

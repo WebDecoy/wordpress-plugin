@@ -140,7 +140,10 @@ $t('payment callbacks, the setup test and crawlers go to WordPress', function ()
     $same('refuse', eg_decide(['HTTP_USER_AGENT' => 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'], eg_rules(['options' => ['allow_search_engines' => false]])), 'unless search engines get no pass');
     $same('refuse', eg_decide(['HTTP_USER_AGENT' => 'python-requests/2.31']), 'a scraper library is not a crawler');
     $same('refuse', eg_decide(['HTTP_USER_AGENT' => 'curl/8.0']), 'curl, with social bots not allowed');
-    $same('good_bot', eg_decide(['HTTP_USER_AGENT' => 'curl/8.0'], eg_rules(['options' => ['allow_social_bots' => true]])), 'same pass as the plugin gives when they are');
+    $same('refuse', eg_decide(['HTTP_USER_AGENT' => 'curl/8.0'], eg_rules(['options' => ['allow_social_bots' => true]])), 'curl even when social bots are allowed: nothing to verify');
+    $same('refuse', eg_decide(['HTTP_USER_AGENT' => 'Mozilla/5.0 (compatible; SiteAuditBot/0.97; +http://www.semrush.com/bot.html)']), 'an SEO tool with no DNS rule');
+    $same('refuse', eg_decide(['HTTP_USER_AGENT' => 'Mozilla/5.0 (compatible; SiteAuditBot/0.97; +http://www.semrush.com/bot.html)'], eg_rules(['options' => ['custom_allowlist' => ['SiteAuditBot']]])), 'nor by naming it in the bot allowlist');
+    $same('good_bot', eg_decide(['HTTP_USER_AGENT' => 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)']), 'Bingbot goes on to its DNS check');
     $same('refuse', eg_decide(['HTTP_USER_AGENT' => 'Mozilla/5.0 (compatible; GPTBot/1.2; +https://openai.com/gptbot)'], eg_rules(['options' => ['block_ai_crawlers' => true]])), 'AI crawlers when the site blocks them');
 });
 
