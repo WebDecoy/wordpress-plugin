@@ -53,6 +53,7 @@ require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-runtime-config.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-diagnostics.php';
 // Pure decisions plus defaults that load_options() reads, so it loads here too.
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-api-lockdown.php';
+require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-payment-webhooks.php';
 
 // Load the SDK (bundled)
 $webdecoy_sdk_paths = [
@@ -1267,6 +1268,13 @@ final class WebDecoy_Plugin
             return;
         }
 
+        // Payment provider callbacks (Stripe, PayPal, WooPayments, Mollie and
+        // other gateways) skip every check: refusing one breaks a real order,
+        // and the gateway's handler verifies the provider's signature itself.
+        if (WebDecoy_Payment_Webhooks::current_request_is_webhook()) {
+            return;
+        }
+
         // Detection continues in every suppressed state; only the 403 is withheld.
         // A verified crawler the site allows is never held to an automatic IP
         // block: Googlebot and Semrush Site Audit render pages in headless
@@ -1430,6 +1438,11 @@ final class WebDecoy_Plugin
             return $result;
         }
         if ((defined('WEBDECOY_DISABLE') && WEBDECOY_DISABLE) || empty($this->options['enabled'])) {
+            return $result;
+        }
+        // A payment webhook on the REST API stays reachable in every mode.
+        if (strtoupper((string) $request->get_method()) === 'POST'
+            && WebDecoy_Payment_Webhooks::is_webhook_route((string) $request->get_route(), WebDecoy_Payment_Webhooks::extra_routes())) {
             return $result;
         }
         $routes = is_array($this->options['rest_public_routes'] ?? null) ? $this->options['rest_public_routes'] : [];

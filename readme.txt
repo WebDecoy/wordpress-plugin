@@ -70,6 +70,7 @@ Card-testing bots run stolen card numbers through your checkout. You pay a gatew
 * Card-testing pattern detection: small amounts, rapid succession, repeated declines across more than one card
 * A hidden decoy coupon code that only bots ever find and apply
 * Works with both the classic checkout and WooCommerce Blocks
+* Never blocks payment provider callbacks: Stripe, PayPal, WooPayments, Mollie and other gateway webhooks skip every check, so a paid order is always marked paid
 * Checkout bot signals from the last 24 hours, right on your WordPress dashboard
 
 Suspicious checkouts are refused and recorded, not silently allowed. And by default the whole plugin runs in monitor mode, so you can watch exactly what it would have done before you let it act.
