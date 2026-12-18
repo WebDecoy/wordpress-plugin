@@ -36,6 +36,7 @@ Three rapid synthetic failed orders. The fourth checkout attempt refused. Separa
 - **Firewall rules** -- Refuses .env/.git/credential probes, config backups, SQL dumps, phpinfo, web shells, path traversal and SQL/script/command injection in the query string
 - **Login lockouts** -- Escalating lockouts after failed logins (10 min, 1 h, 1 day), per address and per network with a floor so one user can't lock out a shared office
 - **Repeat offenders** -- Longer automatic blocks for addresses blocked again within a week; optional whole-network blocks
+- **Two-factor login** -- Authenticator-app codes plus single-use backup codes, set up from the user's profile with a locally drawn QR code; optional requirement for administrators
 - **Silent challenge with a visible fallback** -- The challenge page clears real browsers with nothing to click and shows a checkbox, or FCaptcha when configured, only when that fails
 - **Dashboard & statistics** -- Detection trends, threat breakdown, and recent activity
 

@@ -55,6 +55,7 @@ require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-diagnostics.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-api-lockdown.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-payment-webhooks.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-geo-rules.php';
+require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-two-factor-login.php';
 // The early blocking must-use plugin may already have loaded the gate.
 if (!class_exists('WebDecoy_Early_Gate', false)) {
     require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-early-gate.php';
@@ -346,6 +347,10 @@ final class WebDecoy_Plugin
             // from earlier versions; new installs turn it on.
             'login_lockout' => false,
             'login_max_attempts' => 5,
+            // Two-factor login is offered on every profile; it does nothing
+            // until a user turns it on, so upgrades get it too.
+            'two_factor' => true,
+            'two_factor_require_admins' => false,
             // Longer automatic blocks for repeat offenders, and opt-in network
             // blocks when several addresses in one /24 or /64 are blocked.
             'escalate_blocks' => false,
@@ -981,6 +986,18 @@ final class WebDecoy_Plugin
             add_filter('authenticate', [$this, 'enforce_login_lockout'], 99, 3);
             add_action('wp_login_failed', [$this, 'record_login_failure'], 10, 2);
             add_action('wp_login', [$this, 'clear_login_failures'], 10, 1);
+        }
+
+        // Two-factor login. Runs after the lockout (last authenticate priority): a locked-out
+        // address never reaches the code step, and the code step itself
+        // refuses while locked out and counts wrong codes as failures.
+        if (!empty($this->options['two_factor'])) {
+            (new WebDecoy_Two_Factor_Login(
+                !empty($this->options['two_factor_require_admins']),
+                function (\WP_User $user) {
+                    return !empty($this->options['login_lockout']) ? $this->enforce_login_lockout($user) : $user;
+                }
+            ))->register();
         }
 
         // Canary-credential login detection: a login attempt using a fake
@@ -3086,6 +3103,8 @@ final class WebDecoy_Plugin
         $sanitized['protect_login'] = !empty($input['protect_login']);
         $sanitized['login_lockout'] = !empty($input['login_lockout']);
         $sanitized['login_max_attempts'] = max(3, min(20, intval($input['login_max_attempts'] ?? 5)));
+        $sanitized['two_factor'] = !empty($input['two_factor']);
+        $sanitized['two_factor_require_admins'] = !empty($input['two_factor_require_admins']);
         $sanitized['escalate_blocks'] = !empty($input['escalate_blocks']);
         $sanitized['subnet_blocks'] = !empty($input['subnet_blocks']);
         $sanitized['protect_registration'] = !empty($input['protect_registration']);

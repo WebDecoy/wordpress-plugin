@@ -1091,6 +1091,21 @@ $wd_entitlements = class_exists('WebDecoy_Cloud_Connect') ? WebDecoy_Cloud_Conne
                         </td>
                     </tr>
                     <tr>
+                        <th scope="row"><?php esc_html_e('Two-factor login', 'webdecoy'); ?></th>
+                        <td>
+                            <label>
+                                <input type="checkbox" name="webdecoy_options[two_factor]" value="1" <?php checked($options['two_factor'] ?? true); ?> />
+                                <?php esc_html_e('Let users turn on two-factor login (authenticator app codes, with backup codes) on their profile', 'webdecoy'); ?>
+                            </label>
+                            <br />
+                            <label>
+                                <input type="checkbox" name="webdecoy_options[two_factor_require_admins]" value="1" <?php checked(!empty($options['two_factor_require_admins'])); ?> />
+                                <?php esc_html_e('Require it for administrators', 'webdecoy'); ?>
+                            </label>
+                            <p class="description"><?php esc_html_e('Users set it up under Users > Profile. Administrators who have not set it up are sent there until they do. Apps and scripts log in with application passwords instead. Turning this off stops asking for codes for everyone; to turn it off for one user who lost their phone and backup codes, edit that user, or run wp webdecoy two-factor disable with their username.', 'webdecoy'); ?></p>
+                        </td>
+                    </tr>
+                    <tr>
                         <th scope="row"><?php esc_html_e('Registration', 'webdecoy'); ?></th>
                         <td>
                             <label>
