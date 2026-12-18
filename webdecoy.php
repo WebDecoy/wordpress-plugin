@@ -55,6 +55,11 @@ require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-diagnostics.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-api-lockdown.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-payment-webhooks.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-geo-rules.php';
+// The early blocking must-use plugin may already have loaded the gate.
+if (!class_exists('WebDecoy_Early_Gate', false)) {
+    require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-early-gate.php';
+}
+require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-early-blocking.php';
 
 // Load the SDK (bundled)
 $webdecoy_sdk_paths = [
@@ -258,6 +263,9 @@ final class WebDecoy_Plugin
             // deliberately, once the Detections page shows what enforcement would do.
             'monitor_mode' => true,
             'ip_allowlist' => [], // IPs/CIDRs that bypass all detection
+            // Refuse blocked addresses from a must-use plugin before WordPress
+            // loads. Opt-in: it writes a file to wp-content/mu-plugins.
+            'early_blocking' => false,
             'block_action' => 'block',
             // 93% of hostile addresses are gone inside an hour, so a longer default
             // buys almost nothing against the adversary and carries a full extra day
@@ -901,6 +909,14 @@ final class WebDecoy_Plugin
         // Early request check (as early as possible)
         add_action('init', [$this, 'early_check'], 1);
 
+        // Early blocking reads a rules file built from the blocks and settings;
+        // rebuild it whenever either changes.
+        foreach (['webdecoy_options', 'webdecoy_proxy_detected'] as $early_option) {
+            add_action('update_option_' . $early_option, [WebDecoy_Early_Blocking::class, 'refresh_soon'], 10, 0);
+            add_action('add_option_' . $early_option, [WebDecoy_Early_Blocking::class, 'refresh_soon'], 10, 0);
+            add_action('delete_option_' . $early_option, [WebDecoy_Early_Blocking::class, 'refresh_soon'], 10, 0);
+        }
+
         // Load includes
         add_action('plugins_loaded', [$this, 'load_includes']);
 
@@ -1184,6 +1200,7 @@ final class WebDecoy_Plugin
     {
         require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-activator.php';
         WebDecoy_Activator::activate();
+        WebDecoy_Early_Blocking::refresh_soon();
 
         // First activation only: open the AI Traffic page once, so a new
         // owner lands on what they installed the plugin for instead of the
@@ -1230,6 +1247,14 @@ final class WebDecoy_Plugin
     {
         require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-activator.php';
         WebDecoy_Activator::deactivate();
+        // Nothing may keep refusing requests once the plugin is off.
+        WebDecoy_Early_Blocking::remove_files();
+    }
+
+    /** Re-read the stored options, for code that runs after a save in the same request. */
+    public function reload_options(): void
+    {
+        $this->load_options();
     }
 
     /**
@@ -1242,6 +1267,11 @@ final class WebDecoy_Plugin
         // themselves out can recover over FTP without touching the database.
         if (defined('WEBDECOY_DISABLE') && WEBDECOY_DISABLE) {
             return;
+        }
+
+        // Keep the early blocking rules file fresh. Cheap unless it is due.
+        if (!empty($this->options['early_blocking'])) {
+            WebDecoy_Early_Blocking::maybe_refresh();
         }
 
         // Skip if disabled
@@ -2799,6 +2829,7 @@ final class WebDecoy_Plugin
         // stored as an array of valid entries.
         $allowlist = $this->sanitize_trusted_proxies($input['ip_allowlist'] ?? '');
         $sanitized['ip_allowlist'] = $allowlist === '' ? [] : explode("\n", $allowlist);
+        $sanitized['early_blocking'] = !empty($input['early_blocking']);
         if (WebDecoy_Runtime_Config::forced_monitor_mode() !== null) {
             // The mode is forced by WEBDECOY_DEFAULT_MODE and its checkbox is
             // disabled, so the form never posts it. Carry the STORED value

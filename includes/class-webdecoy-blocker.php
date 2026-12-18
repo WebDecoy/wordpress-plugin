@@ -121,6 +121,7 @@ class WebDecoy_Blocker
 
         // Clear cache
         wp_cache_delete('webdecoy_blocked_' . $ip, 'webdecoy');
+        self::blocks_changed();
 
         return $result !== false;
     }
@@ -352,6 +353,7 @@ class WebDecoy_Blocker
 
         // Clear cache
         wp_cache_delete('webdecoy_blocked_' . $ip, 'webdecoy');
+        self::blocks_changed();
 
         return $result !== false;
     }
@@ -495,6 +497,14 @@ class WebDecoy_Blocker
         return $result ?: null;
     }
 
+    /** The block table changed: rebuild the early blocking rules at the end of the request. */
+    public static function blocks_changed(): void
+    {
+        if (class_exists('WebDecoy_Early_Blocking')) {
+            WebDecoy_Early_Blocking::refresh_soon();
+        }
+    }
+
     /**
      * Extend block duration
      *
@@ -526,6 +536,7 @@ class WebDecoy_Blocker
         );
 
         wp_cache_delete('webdecoy_blocked_' . $ip, 'webdecoy');
+        self::blocks_changed();
 
         return $result !== false;
     }
@@ -543,6 +554,8 @@ class WebDecoy_Blocker
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Explicit operator mutation clears plugin blocks; no cached result can execute deletion.
         $count = $wpdb->query("DELETE FROM {$table}");
+
+        self::blocks_changed();
 
         // Clear all cache (wp_cache_flush_group() requires WP 6.1+)
         if (function_exists('wp_cache_flush_group')) {
