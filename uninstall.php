@@ -149,3 +149,9 @@ if (is_multisite()) {
         restore_current_blog();
     }
 }
+
+// Two-factor login state. User meta is shared by every site in a network, so
+// this runs once. The secrets are encrypted with the key deleted above.
+foreach (['webdecoy_2fa_secret', 'webdecoy_2fa_pending', 'webdecoy_2fa_last_step', 'webdecoy_2fa_backup', 'webdecoy_2fa_since'] as $webdecoy_meta_key) {
+    delete_metadata('user', 0, $webdecoy_meta_key, '', true);
+}

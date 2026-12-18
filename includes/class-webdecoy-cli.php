@@ -46,6 +46,8 @@ class WebDecoy_CLI_Command
         'protect_login'        => ['type' => 'bool'],
         'login_lockout'        => ['type' => 'bool'],
         'login_max_attempts'   => ['type' => 'int', 'min' => 3, 'max' => 20],
+        'two_factor'           => ['type' => 'bool'],
+        'two_factor_require_admins' => ['type' => 'bool'],
         'escalate_blocks'      => ['type' => 'bool'],
         'subnet_blocks'        => ['type' => 'bool'],
         'protect_registration' => ['type' => 'bool'],
@@ -234,6 +236,48 @@ class WebDecoy_CLI_Command
         }
         (new WebDecoy_Lockouts())->unlock($ip);
         \WP_CLI::success("Login lockouts lifted for {$ip} and " . WebDecoy_Lockouts::subnet_of($ip) . '.');
+    }
+
+    /**
+     * Show or turn off a user's two-factor login.
+     *
+     * ## OPTIONS
+     *
+     * <action>
+     * : status or disable.
+     *
+     * <user>
+     * : Username, email or ID.
+     *
+     * ## EXAMPLES
+     *
+     *     wp webdecoy two-factor status admin
+     *     wp webdecoy two-factor disable admin
+     *
+     * @subcommand two-factor
+     * @when after_wp_load
+     */
+    public function two_factor($args, $assoc_args): void
+    {
+        $action = (string) ($args[0] ?? '');
+        $who = (string) ($args[1] ?? '');
+        $user = is_numeric($who) ? get_user_by('id', (int) $who) : (get_user_by('login', $who) ?: get_user_by('email', $who));
+        if (!($user instanceof \WP_User)) {
+            \WP_CLI::error('No such user.');
+        }
+        require_once __DIR__ . '/class-webdecoy-two-factor.php';
+        $on = WebDecoy_Two_Factor::is_enabled((int) $user->ID);
+        if ($action === 'status') {
+            \WP_CLI::log($on
+                ? sprintf('On for %s, %d backup codes left.', $user->user_login, WebDecoy_Two_Factor::backup_codes_left((int) $user->ID))
+                : sprintf('Off for %s.', $user->user_login));
+            return;
+        }
+        if ($action !== 'disable') {
+            \WP_CLI::error('Use status or disable.');
+        }
+        WebDecoy_Two_Factor::disable((int) $user->ID);
+        \WP_CLI::success($on ? "Two-factor login turned off for {$user->user_login}." : "Two-factor login was already off for {$user->user_login}.");
     }
 
     /**
