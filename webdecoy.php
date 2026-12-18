@@ -367,6 +367,12 @@ final class WebDecoy_Plugin
             // default: WordPress.org guideline 10 requires user-facing
             // attribution to be an explicit admin opt-in.
             'challenge_show_credit' => false,
+            // Visible step when the silent check fails (WebDecoy_Challenge_Fallback).
+            // Without a key and secret the plugin's own checkbox is shown.
+            'fcaptcha_site_key' => '',
+            'fcaptcha_secret' => '',
+            // Empty means the hosted service; set only when self-hosting FCaptcha.
+            'fcaptcha_server' => '',
         ];
 
         $saved = get_option('webdecoy_options', []);
@@ -383,6 +389,9 @@ final class WebDecoy_Plugin
         // Decrypt API key if it's encrypted
         if (!empty($this->options['api_key']) && $this->is_encrypted($this->options['api_key'])) {
             $this->options['api_key'] = $this->decrypt_value($this->options['api_key']);
+        }
+        if (!empty($this->options['fcaptcha_secret']) && $this->is_encrypted($this->options['fcaptcha_secret'])) {
+            $this->options['fcaptcha_secret'] = $this->decrypt_value($this->options['fcaptcha_secret']);
         }
     }
 
@@ -1003,6 +1012,10 @@ final class WebDecoy_Plugin
         add_action('wp_ajax_nopriv_webdecoy_pow_challenge', [$this, 'ajax_pow_challenge']);
         add_action('wp_ajax_webdecoy_pow_verify', [$this, 'ajax_pow_verify']);
         add_action('wp_ajax_nopriv_webdecoy_pow_verify', [$this, 'ajax_pow_verify']);
+        add_action('wp_ajax_webdecoy_fcaptcha_verify', [$this, 'ajax_fcaptcha_verify']);
+        add_action('wp_ajax_nopriv_webdecoy_fcaptcha_verify', [$this, 'ajax_fcaptcha_verify']);
+        add_action('wp_ajax_webdecoy_fcaptcha_unreachable', [$this, 'ajax_fcaptcha_unreachable']);
+        add_action('wp_ajax_nopriv_webdecoy_fcaptcha_unreachable', [$this, 'ajax_fcaptcha_unreachable']);
 
         // Frontend scanner script (only if API is active)
         if ($this->options['scanner_enabled'] && !is_admin()) {
@@ -1125,6 +1138,7 @@ final class WebDecoy_Plugin
         require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-rate-limiter.php';
 
         require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-pow.php';
+        require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-challenge-fallback.php';
         require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-behavioral-scorer.php';
         require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-violation-reporter.php';
         require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-detection-sender.php';
@@ -2248,8 +2262,8 @@ final class WebDecoy_Plugin
                 return;
             }
 
-            // Serve challenge page
-            $this->serve_challenge_page($ip);
+            // Serve challenge page: silent check first, visible step on failure.
+            $this->serve_challenge_page($ip, true);
             return;
         }
 
@@ -2287,7 +2301,7 @@ final class WebDecoy_Plugin
      *
      * @param string $ip
      */
-    private function serve_challenge_page(string $ip): void
+    private function serve_challenge_page(string $ip, bool $silent = false): void
     {
         WebDecoy_Request_Counts::mark('challenged');
         nocache_headers();
@@ -2295,7 +2309,17 @@ final class WebDecoy_Plugin
 
         $pow = new WebDecoy_PoW();
         $message = __('Please verify that you are human to continue.', 'webdecoy');
-        $challenge_data = $pow->generate_challenge($ip, intval($this->options['pow_difficulty'] ?? 4));
+        // Silent challenges clear a real browser with no click. Tripwire
+        // challenges never do (see WebDecoy_Challenge_Fallback).
+        $challenge_data = $pow->generate_challenge($ip, intval($this->options['pow_difficulty'] ?? 4), $silent);
+        $visible_step = WebDecoy_Challenge_Fallback::visible_step($this->options, WebDecoy_Challenge_Fallback::is_down());
+        $fcaptcha = $visible_step === 'fcaptcha'
+            ? [
+                'siteKey' => (string) $this->options['fcaptcha_site_key'],
+                'script' => WebDecoy_Challenge_Fallback::server($this->options) . '/fcaptcha.js',
+                'server' => WebDecoy_Challenge_Fallback::server($this->options),
+            ]
+            : null;
         $redirect_url = $this->get_current_url();
         if (wp_parse_url($redirect_url, PHP_URL_HOST) !== wp_parse_url(home_url(), PHP_URL_HOST)) {
             $redirect_url = home_url('/');
@@ -2987,6 +3011,13 @@ final class WebDecoy_Plugin
         $sanitized['pow_difficulty'] = max(2, min(7, intval($input['pow_difficulty'] ?? 4)));
         $sanitized['challenge_duration'] = max(5, min(60, intval($input['challenge_duration'] ?? 15)));
         $sanitized['challenge_show_credit'] = !empty($input['challenge_show_credit']);
+        $sanitized['fcaptcha_site_key'] = sanitize_text_field($input['fcaptcha_site_key'] ?? '');
+        $fcaptcha_secret = sanitize_text_field($input['fcaptcha_secret'] ?? '');
+        $sanitized['fcaptcha_secret'] = ($fcaptcha_secret !== '' && !$this->is_encrypted($fcaptcha_secret))
+            ? $this->encrypt_value($fcaptcha_secret)
+            : $fcaptcha_secret;
+        $fcaptcha_server = esc_url_raw(trim((string) ($input['fcaptcha_server'] ?? '')), ['https']);
+        $sanitized['fcaptcha_server'] = WebDecoy_Challenge_Fallback::valid_server($fcaptcha_server) ? $fcaptcha_server : '';
 
         return $sanitized;
     }
@@ -3644,26 +3675,117 @@ final class WebDecoy_Plugin
 
         if (!$result['valid']) {
             $pow->record_failure($ip);
-            wp_send_json_error(['message' => $result['reason']]);
+            wp_send_json_error(['message' => $result['reason'], 'fallback' => $this->visible_fallback()]);
             return;
         }
 
-        // Score behavioral signals if provided
         $behavioral_json = isset($_POST['behavioral']) ? sanitize_text_field(wp_unslash($_POST['behavioral'])) : '';
         $behavioral = json_decode($behavioral_json, true);
+        $behavioral = is_array($behavioral) ? $behavioral : [];
 
-        if ($behavioral && is_array($behavioral)) {
+        if (!empty($result['silent'])) {
+            // Silent step: no click asked for. A browser showing automation tells
+            // is not refused, it is sent to the visible step.
+            $automation_json = isset($_POST['automation']) ? sanitize_text_field(wp_unslash($_POST['automation'])) : '';
+            $automation = json_decode($automation_json, true);
+            $failure = WebDecoy_Challenge_Fallback::silent_failure(is_array($automation) ? $automation : []);
+            if ($failure !== '') {
+                wp_send_json_error(['message' => '', 'fallback' => $this->visible_fallback(), 'reason' => $failure]);
+                return;
+            }
+        } else {
+            // Visible checkbox. When FCaptcha is the visible step it is the only
+            // one accepted, or a script could skip it by posting here instead.
+            if ($this->visible_fallback() === 'fcaptcha') {
+                wp_send_json_error(['message' => __('Verification failed.', 'webdecoy'), 'fallback' => 'fcaptcha']);
+                return;
+            }
+            if (!WebDecoy_Challenge_Fallback::interacted($behavioral)) {
+                wp_send_json_error(['message' => __('Verification failed.', 'webdecoy'), 'fallback' => 'checkbox']);
+                return;
+            }
             $scorer = new WebDecoy_Behavioral_Scorer();
-            $score_result = $scorer->score($behavioral);
-
-            // If behavioral score is very high (definitely bot), reject despite PoW
-            if ($score_result['score'] > 0.9) {
-                wp_send_json_error(['message' => __('Verification failed.', 'webdecoy')]);
+            if ($scorer->score($behavioral)['score'] > 0.9) {
+                wp_send_json_error(['message' => __('Verification failed.', 'webdecoy'), 'fallback' => 'checkbox']);
                 return;
             }
         }
 
-        // Set verified cookie
+        $this->grant_challenge_clearance($ip);
+        wp_send_json_success(['message' => __('Verified successfully.', 'webdecoy')]);
+    }
+
+    /** The visible step a failed silent check leads to: 'fcaptcha' or 'checkbox'. */
+    private function visible_fallback(): string
+    {
+        return WebDecoy_Challenge_Fallback::visible_step($this->options, WebDecoy_Challenge_Fallback::is_down());
+    }
+
+    /**
+     * AJAX: check an FCaptcha token from the challenge page's visible step.
+     */
+    public function ajax_fcaptcha_verify(): void
+    {
+        nocache_headers();
+        check_ajax_referer('webdecoy_pow', '_wpnonce');
+        if (!WebDecoy_Challenge_Fallback::is_configured($this->options)) {
+            wp_send_json_error(['message' => __('Verification failed.', 'webdecoy'), 'fallback' => 'checkbox']);
+            return;
+        }
+
+        $ip = $this->get_client_ip();
+        $rate_key = 'webdecoy_fcaptcha_rate_' . md5($ip);
+        $count = (int) get_transient($rate_key);
+        if ($count >= 10) {
+            wp_send_json_error(['message' => __('Too many requests.', 'webdecoy')], 429);
+            return;
+        }
+        set_transient($rate_key, $count + 1, 60);
+
+        $token = isset($_POST['token']) ? sanitize_text_field(wp_unslash($_POST['token'])) : '';
+        $answer = WebDecoy_Challenge_Fallback::verify(
+            $this->options,
+            $token,
+            $ip,
+            (string) wp_parse_url(home_url(), PHP_URL_HOST)
+        );
+        if ($answer['unreachable']) {
+            // FCaptcha did not answer: the checkbox stands in rather than
+            // leaving the visitor with no way through.
+            WebDecoy_Challenge_Fallback::mark_down();
+            wp_send_json_error(['message' => '', 'fallback' => 'checkbox']);
+            return;
+        }
+        if (!$answer['ok']) {
+            wp_send_json_error(['message' => __('Verification failed. Please try again.', 'webdecoy'), 'fallback' => 'fcaptcha']);
+            return;
+        }
+
+        $this->grant_challenge_clearance($ip);
+        wp_send_json_success(['message' => __('Verified successfully.', 'webdecoy')]);
+    }
+
+    /**
+     * AJAX: the challenge page could not load the FCaptcha widget. The
+     * checkbox takes over only once the server confirms FCaptcha is down.
+     */
+    public function ajax_fcaptcha_unreachable(): void
+    {
+        nocache_headers();
+        check_ajax_referer('webdecoy_pow', '_wpnonce');
+        $down = !WebDecoy_Challenge_Fallback::is_configured($this->options)
+            || WebDecoy_Challenge_Fallback::confirm_unreachable($this->options);
+        if (!$down) {
+            wp_send_json_error(['message' => __('Could not load the verification. Please reload the page.', 'webdecoy'), 'fallback' => 'fcaptcha']);
+            return;
+        }
+        $pow = new WebDecoy_PoW();
+        wp_send_json_success(['fallback' => 'checkbox', 'challenge' => $pow->generate_challenge($this->get_client_ip(), intval($this->options['pow_difficulty'] ?? 4))]);
+    }
+
+    /** Set the cookie that lets a visitor past the challenge page. */
+    private function grant_challenge_clearance(string $ip): void
+    {
         $duration = intval($this->options['challenge_duration'] ?? 15) * MINUTE_IN_SECONDS;
         $cookie_value = hash_hmac('sha256', $ip . time(), $this->get_encryption_key());
 
@@ -3679,8 +3801,6 @@ final class WebDecoy_Plugin
             'httponly' => true,
             'samesite' => 'Lax',
         ]);
-
-        wp_send_json_success(['message' => __('Verified successfully.', 'webdecoy')]);
     }
 
     /**

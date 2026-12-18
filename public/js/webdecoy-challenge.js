@@ -7,6 +7,11 @@
  * configuration and translated strings arrive in the webdecoyChallengeConfig
  * global attached with wp_add_inline_script().
  *
+ * A silent challenge runs as soon as the page loads, with no click. If it
+ * fails, the visitor gets a visible step: the FCaptcha widget when the site
+ * has one configured, otherwise the "I'm not a robot" checkbox. If FCaptcha
+ * cannot be loaded or reached, the checkbox takes over.
+ *
  * @package WebDecoy
  */
 (function() {
@@ -24,24 +29,48 @@
     var i18n = config.i18n;
 
     var box = document.getElementById('challengeBox');
+    var fcaptchaBox = document.getElementById('fcaptchaBox');
     var statusEl = document.getElementById('statusText');
     var retryBtn = document.getElementById('retryBtn');
     var solving = false;
+    var fcaptchaLoaded = false;
 
     // Behavioral tracking
     var mouseEvents = 0;
     var firstInteraction = null;
     var pageLoadTime = Date.now();
+    function noteInteraction() {
+        if (!firstInteraction) firstInteraction = Date.now();
+    }
     document.addEventListener('mousemove', function() {
         mouseEvents++;
-        if (!firstInteraction) firstInteraction = Date.now();
+        noteInteraction();
     });
-    document.addEventListener('keydown', function() {
-        if (!firstInteraction) firstInteraction = Date.now();
-    });
-    document.addEventListener('touchstart', function() {
-        if (!firstInteraction) firstInteraction = Date.now();
-    });
+    document.addEventListener('keydown', noteInteraction);
+    document.addEventListener('touchstart', noteInteraction);
+    document.addEventListener('pointerdown', noteInteraction);
+
+    // Automation tells for the silent step: navigator.webdriver and native
+    // functions that have been patched (their source no longer reads
+    // "[native code]"), the strongest stealth-browser signal.
+    function collectAutomation() {
+        var strong = [];
+        function patched(fn) {
+            try {
+                return typeof fn === 'function' && Function.prototype.toString.call(fn).indexOf('[native code]') === -1;
+            } catch (e) {
+                return false;
+            }
+        }
+        if (patched(Function.prototype.toString)) strong.push('Function.prototype.toString');
+        try {
+            var proto = Object.getPrototypeOf(navigator);
+            var desc = Object.getOwnPropertyDescriptor(proto, 'webdriver') || Object.getOwnPropertyDescriptor(navigator, 'webdriver');
+            if (desc && typeof desc.get === 'function' && patched(desc.get)) strong.push('navigator.webdriver');
+        } catch (e) { /* ignore */ }
+        if (navigator.permissions && patched(navigator.permissions.query)) strong.push('permissions.query');
+        return { ran: true, webdriver: !!navigator.webdriver, lies: { strong: strong, weak: [] } };
+    }
 
     // Pure-JS SHA-256 (inlined for Web Worker)
     var workerCode = [
@@ -80,7 +109,11 @@
         '  bytes.push(0x80);',
         '  while ((bytes.length % 64) !== 56) bytes.push(0);',
         '  var bitLen = len * 8;',
-        '  for (var i = 7; i >= 0; i--) bytes.push((bitLen >>> (i * 8)) & 255);',
+        // 64-bit big-endian length. JS shifts take the count mod 32, so the
+        // high word is computed separately rather than shifted out of bitLen.
+        '  var hiLen = Math.floor(bitLen / 4294967296);',
+        '  for (var i = 3; i >= 0; i--) bytes.push((hiLen >>> (i * 8)) & 255);',
+        '  for (var i = 3; i >= 0; i--) bytes.push((bitLen >>> (i * 8)) & 255);',
         '  var h0=H[0],h1=H[1],h2=H[2],h3=H[3],h4=H[4],h5=H[5],h6=H[6],h7=H[7];',
         '  for (var chunk = 0; chunk < bytes.length; chunk += 64) {',
         '    var w = [];',
@@ -109,13 +142,24 @@
         'function hex(n) { var s=""; for(var i=7;i>=0;i--) s+="0123456789abcdef".charAt((n>>>(i*4))&15); return s; }'
     ].join('\n');
 
-    function startChallenge() {
-        if (solving) return;
-        solving = true;
-        box.className = 'challenge-checkbox solving';
-        statusEl.textContent = i18n.solving;
-        retryBtn.style.display = 'none';
+    function post(action, fields) {
+        var formData = new FormData();
+        formData.append('action', action);
+        formData.append('_wpnonce', wpNonce);
+        Object.keys(fields || {}).forEach(function(k) { formData.append(k, fields[k]); });
+        return fetch(ajaxUrl, { method: 'POST', body: formData, credentials: 'same-origin' })
+            .then(function(r) { return r.json(); });
+    }
 
+    function succeed() {
+        box.className = 'challenge-checkbox success';
+        statusEl.textContent = i18n.verified;
+        setTimeout(function() {
+            window.location.href = redirectUrl;
+        }, 1000);
+    }
+
+    function solve(onFound, onError) {
         try {
             var blob = new Blob([workerCode], { type: 'application/javascript' });
             var workerUrl = URL.createObjectURL(blob);
@@ -125,67 +169,177 @@
                 if (e.data.found) {
                     worker.terminate();
                     URL.revokeObjectURL(workerUrl);
-                    verifySolution(e.data.nonce, e.data.hash);
+                    onFound(e.data.nonce, e.data.hash);
                 } else if (e.data.progress !== undefined) {
-                    statusEl.textContent = i18n.working + ' (' + Math.floor(e.data.progress / 1000) + 'K)';
+                    if (!challenge.silent) {
+                        statusEl.textContent = i18n.working + ' (' + Math.floor(e.data.progress / 1000) + 'K)';
+                    }
                 } else if (e.data.found === false) {
                     worker.terminate();
                     URL.revokeObjectURL(workerUrl);
-                    handleFailure(i18n.unsolvable);
+                    onError(i18n.unsolvable);
                 }
             };
 
             worker.onerror = function() {
                 worker.terminate();
                 URL.revokeObjectURL(workerUrl);
-                handleFailure(i18n.browserError);
+                onError(i18n.browserError);
             };
 
-            worker.postMessage({
-                prefix: challenge.prefix,
-                difficulty: challenge.difficulty
-            });
+            worker.postMessage({ prefix: challenge.prefix, difficulty: challenge.difficulty });
         } catch (e) {
-            handleFailure(i18n.noWorkers);
+            onError(i18n.noWorkers);
         }
+    }
+
+    function powFields(powNonce, powHash) {
+        return {
+            challenge: JSON.stringify(challenge),
+            pow_nonce: powNonce,
+            pow_hash: powHash,
+            behavioral: JSON.stringify({
+                mouseEvents: mouseEvents,
+                timeToInteraction: firstInteraction ? firstInteraction - pageLoadTime : null,
+                sessionDuration: Date.now() - pageLoadTime
+            })
+        };
+    }
+
+    // Silent step: runs on load. Any failure leads to the visible step.
+    function startSilent() {
+        statusEl.textContent = i18n.checking;
+        solve(function(powNonce, powHash) {
+            var fields = powFields(powNonce, powHash);
+            fields.automation = JSON.stringify(collectAutomation());
+            post('webdecoy_pow_verify', fields)
+                .then(function(data) {
+                    if (data.success) {
+                        succeed();
+                    } else {
+                        showVisible(data.data && data.data.fallback);
+                    }
+                })
+                .catch(function() { showVisible(config.visibleStep); });
+        }, function() {
+            showVisible(config.visibleStep);
+        });
+    }
+
+    function showVisible(step) {
+        if ((step || config.visibleStep) === 'fcaptcha' && config.fcaptcha) {
+            showFcaptcha();
+        } else {
+            showCheckbox();
+        }
+    }
+
+    function showCheckbox() {
+        fcaptchaBox.hidden = true;
+        statusEl.textContent = '';
+        if (!challenge.silent) {
+            box.hidden = false;
+            box.className = 'challenge-checkbox';
+            return;
+        }
+        // The silent challenge is spent; the checkbox needs a fresh one.
+        refreshChallenge(function() {
+            box.hidden = false;
+            box.className = 'challenge-checkbox';
+            statusEl.textContent = '';
+        });
+    }
+
+    function showFcaptcha() {
+        box.hidden = true;
+        fcaptchaBox.hidden = false;
+        statusEl.textContent = '';
+        if (fcaptchaLoaded) {
+            return;
+        }
+        fcaptchaLoaded = true;
+        var holder = document.createElement('div');
+        holder.setAttribute('data-fcaptcha', '');
+        holder.setAttribute('data-sitekey', config.fcaptcha.siteKey);
+        holder.setAttribute('data-endpoint', config.fcaptcha.server);
+        holder.setAttribute('data-callback', 'webdecoyFcaptchaDone');
+        holder.setAttribute('data-response-field', 'false');
+        fcaptchaBox.appendChild(holder);
+        var script = document.createElement('script');
+        script.src = config.fcaptcha.script;
+        script.async = true;
+        script.onerror = fcaptchaUnavailable;
+        document.head.appendChild(script);
+    }
+
+    // The widget could not load. The server confirms FCaptcha is down before
+    // the checkbox is allowed, so blocking the script does not skip it.
+    function fcaptchaUnavailable() {
+        post('webdecoy_fcaptcha_unreachable', {})
+            .then(function(data) {
+                if (data.success && data.data && data.data.challenge) {
+                    challenge = data.data.challenge;
+                    config.fcaptcha = null;
+                    showCheckbox();
+                } else {
+                    statusEl.textContent = i18n.loadFailed;
+                }
+            })
+            .catch(function() { statusEl.textContent = i18n.loadFailed; });
+    }
+
+    window.webdecoyFcaptchaDone = function(token) {
+        statusEl.textContent = i18n.verifying;
+        post('webdecoy_fcaptcha_verify', { token: token })
+            .then(function(data) {
+                if (data.success) {
+                    succeed();
+                    return;
+                }
+                var fallback = data.data && data.data.fallback;
+                if (fallback === 'checkbox') {
+                    config.fcaptcha = null;
+                    challenge = { silent: true };
+                    showCheckbox();
+                    return;
+                }
+                statusEl.textContent = (data.data && data.data.message) ? data.data.message : i18n.failed;
+                retryBtn.style.display = 'inline-block';
+            })
+            .catch(function() {
+                statusEl.textContent = i18n.networkError;
+                retryBtn.style.display = 'inline-block';
+            });
+    };
+
+    // Visible checkbox: a click starts the puzzle.
+    function startChallenge() {
+        if (solving) return;
+        solving = true;
+        box.className = 'challenge-checkbox solving';
+        statusEl.textContent = i18n.solving;
+        retryBtn.style.display = 'none';
+        solve(verifySolution, handleFailure);
     }
 
     function verifySolution(powNonce, powHash) {
         statusEl.textContent = i18n.verifying;
-
-        var formData = new FormData();
-        formData.append('action', 'webdecoy_pow_verify');
-        formData.append('_wpnonce', wpNonce);
-        formData.append('challenge', JSON.stringify(challenge));
-        formData.append('pow_nonce', powNonce);
-        formData.append('pow_hash', powHash);
-        formData.append('behavioral', JSON.stringify({
-            mouseEvents: mouseEvents,
-            timeToInteraction: firstInteraction ? firstInteraction - pageLoadTime : null,
-            sessionDuration: Date.now() - pageLoadTime
-        }));
-
-        fetch(ajaxUrl, {
-            method: 'POST',
-            body: formData,
-            credentials: 'same-origin'
-        })
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-            if (data.success) {
-                box.className = 'challenge-checkbox success';
-                statusEl.textContent = i18n.verified;
-                setTimeout(function() {
-                    window.location.href = redirectUrl;
-                }, 1000);
-            } else {
-                var msg = (data.data && data.data.message) ? data.data.message : i18n.failed;
-                handleFailure(msg);
-            }
-        })
-        .catch(function() {
-            handleFailure(i18n.networkError);
-        });
+        post('webdecoy_pow_verify', powFields(powNonce, powHash))
+            .then(function(data) {
+                if (data.success) {
+                    succeed();
+                    return;
+                }
+                if (data.data && data.data.fallback === 'fcaptcha' && config.fcaptcha) {
+                    solving = false;
+                    showFcaptcha();
+                    return;
+                }
+                handleFailure((data.data && data.data.message) ? data.data.message : i18n.failed);
+            })
+            .catch(function() {
+                handleFailure(i18n.networkError);
+            });
     }
 
     function handleFailure(msg) {
@@ -193,6 +347,22 @@
         box.className = 'challenge-checkbox failed';
         statusEl.textContent = msg;
         retryBtn.style.display = 'inline-block';
+    }
+
+    function refreshChallenge(done) {
+        post('webdecoy_pow_challenge', {})
+            .then(function(data) {
+                if (data.success && data.data) {
+                    challenge = data.data;
+                    retryBtn.style.display = 'none';
+                    if (done) done();
+                } else {
+                    statusEl.textContent = i18n.refreshFailed;
+                }
+            })
+            .catch(function() {
+                statusEl.textContent = i18n.refreshFailed;
+            });
     }
 
     box.addEventListener('click', startChallenge);
@@ -204,26 +374,17 @@
     });
 
     retryBtn.addEventListener('click', function() {
-        var formData = new FormData();
-        formData.append('action', 'webdecoy_pow_challenge');
-        formData.append('_wpnonce', wpNonce);
-
-        fetch(ajaxUrl, {
-            method: 'POST',
-            body: formData,
-            credentials: 'same-origin'
-        })
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-            if (data.success && data.data) {
-                challenge = data.data;
-                box.className = 'challenge-checkbox';
-                statusEl.textContent = '';
-                retryBtn.style.display = 'none';
-            }
-        })
-        .catch(function() {
-            statusEl.textContent = i18n.refreshFailed;
+        if (!fcaptchaBox.hidden) {
+            window.location.reload();
+            return;
+        }
+        refreshChallenge(function() {
+            box.className = 'challenge-checkbox';
+            statusEl.textContent = '';
         });
     });
+
+    if (challenge.silent) {
+        startSilent();
+    }
 })();

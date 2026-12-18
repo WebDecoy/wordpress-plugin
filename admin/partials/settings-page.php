@@ -990,6 +990,27 @@ $wd_entitlements = class_exists('WebDecoy_Cloud_Connect') ? WebDecoy_Cloud_Conne
                         </td>
                     </tr>
                     <tr>
+                        <th scope="row"><?php esc_html_e('Challenge Fallback', 'webdecoy'); ?></th>
+                        <td>
+                            <p class="description" style="margin-top:0">
+                                <?php esc_html_e('The challenge page first checks the browser silently, with nothing to click. Only a visitor who fails that sees a visible check. By default that is a simple "I\'m not a robot" checkbox; add an FCaptcha site key and secret to show FCaptcha instead. Tripwire challenges always show the visible check.', 'webdecoy'); ?>
+                            </p>
+                            <p>
+                                <label for="webdecoy_fcaptcha_site_key"><?php esc_html_e('FCaptcha site key', 'webdecoy'); ?></label><br />
+                                <input type="text" id="webdecoy_fcaptcha_site_key" name="webdecoy_options[fcaptcha_site_key]" value="<?php echo esc_attr($options['fcaptcha_site_key'] ?? ''); ?>" class="regular-text code" autocomplete="off" />
+                            </p>
+                            <p>
+                                <label for="webdecoy_fcaptcha_secret"><?php esc_html_e('FCaptcha secret', 'webdecoy'); ?></label><br />
+                                <input type="password" id="webdecoy_fcaptcha_secret" name="webdecoy_options[fcaptcha_secret]" value="<?php echo esc_attr($options['fcaptcha_secret'] ?? ''); ?>" class="regular-text code" autocomplete="off" />
+                            </p>
+                            <p>
+                                <label for="webdecoy_fcaptcha_server"><?php esc_html_e('FCaptcha server (only if you host FCaptcha yourself)', 'webdecoy'); ?></label><br />
+                                <input type="url" id="webdecoy_fcaptcha_server" name="webdecoy_options[fcaptcha_server]" value="<?php echo esc_attr($options['fcaptcha_server'] ?? ''); ?>" placeholder="<?php echo esc_attr(WebDecoy_Challenge_Fallback::DEFAULT_SERVER); ?>" class="regular-text code" />
+                            </p>
+                            <p class="description"><?php esc_html_e('Get a free site key and secret under FCaptcha in your WebDecoy dashboard (app.webdecoy.com), or run your own FCaptcha server. If FCaptcha cannot be reached, the checkbox is shown instead.', 'webdecoy'); ?></p>
+                        </td>
+                    </tr>
+                    <tr>
                         <th scope="row">
                             <label for="webdecoy_block_duration"><?php esc_html_e('Block Duration', 'webdecoy'); ?></label>
                         </th>

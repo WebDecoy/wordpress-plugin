@@ -289,7 +289,12 @@ All requests are made server-side over HTTPS. This is an optional cloud service 
 Terms of Service: https://webdecoy.com/terms
 Privacy Policy: https://webdecoy.com/privacy
 
-**Without an API key, the plugin operates 100% locally, with no external connections on the front end or back end.** Chart.js (used for the admin analytics charts) is bundled with the plugin, not loaded from a CDN.
+**Without an API key or an FCaptcha site key, the plugin operates 100% locally, with no external connections on the front end or back end.** Chart.js (used for the admin analytics charts) is bundled with the plugin, not loaded from a CDN.
+
+= FCaptcha: fcaptcha.webdecoy.com =
+Used only if you add an FCaptcha site key and secret (Settings > Blocking > Challenge Fallback), and only for a visitor who fails the silent browser check on the challenge page. That visitor's browser loads the FCaptcha widget from fcaptcha.webdecoy.com (or your own FCaptcha server, if you set one) and solves it there; the widget measures how the visitor interacts with it to tell a person from a script. The plugin then sends the widget's one-time token, your FCaptcha secret and the visitor's IP address to the same server over HTTPS to check it. If the widget cannot load, the plugin asks that server's health endpoint whether it is up. Without a site key and secret nothing is sent and the challenge page uses its own checkbox.
+Terms of Service: https://webdecoy.com/terms
+Privacy Policy: https://webdecoy.com/privacy
 
 = Bundled third-party libraries =
 Chart.js v4.5.1 (MIT license) is included at admin/js/vendor/chart.umd.min.js for the admin analytics charts. It is the official distribution build; the human-readable source is available at https://github.com/chartjs/Chart.js/releases/tag/v4.5.1 . No other third-party libraries are bundled.
@@ -312,6 +317,8 @@ The bundled good-bot list (sdk/src/GoodBotList.php) stores a documentation URL f
 
 = Unreleased =
 * New: Firewall rules. Exploit and secret-probe requests (.env, .git, cloud credential files, wp-config.php backups, SQL dumps, phpinfo, web shells, PHP in uploads, path traversal, cloud metadata requests, and SQL, script or command injection in the query string) are refused and the address blocked. On for new installs, off for upgrades until you turn it on under Settings > Tripwires
+* New: The challenge page checks the browser silently first, with nothing to click, and shows a visible check only when that fails, so stricter settings no longer leave real visitors at a dead end. The visible check is FCaptcha when you add a site key and secret, otherwise the built-in checkbox, which also takes over if FCaptcha cannot be reached. Tripwire challenges still always ask for the visible check
+* Fixed: The challenge page's proof-of-work could never be solved: the browser computed the puzzle hash incorrectly, so the server rejected every answer and visitors shown the challenge could not get past it. Fixed, with a test that checks the page's hash against PHP's
 
 = 2.19.0 =
 * New: early blocking (opt-in, Settings > Blocking). A must-use plugin refuses addresses on your block list before WordPress, themes and other plugins load. It never applies to wp-admin, logged-in users, allowlisted addresses, payment callbacks or search engine crawlers, refuses nothing in monitor mode, and is removed when turned off or when WebDecoy is deactivated. Single sites only for now.

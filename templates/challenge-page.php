@@ -4,7 +4,9 @@
  *
  * Displays a proof-of-work challenge to suspicious visitors.
  * Solves a SHA-256 puzzle in the background using a Web Worker,
- * then verifies server-side before allowing access.
+ * then verifies server-side before allowing access. A silent challenge
+ * runs on load; when it fails the visitor gets a visible step: FCaptcha
+ * when configured, otherwise the checkbox (WebDecoy_Challenge_Fallback).
  *
  * This is a standalone interstitial served before the theme renders
  * (the request exits after this template), so the wp_enqueue_scripts
@@ -23,7 +25,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-if (!isset($challenge_data, $message, $redirect_url, $ajax_url, $nonce)) {
+if (!isset($challenge_data, $message, $redirect_url, $ajax_url, $nonce, $visible_step)) {
     wp_die('Invalid template context.', 403);
 }
 
@@ -53,7 +55,13 @@ wp_add_inline_script(
         'ajaxUrl'     => $ajax_url,
         'nonce'       => $nonce,
         'redirectUrl' => $redirect_url,
+        // Silent challenges run on load; a failure leads to the visible step.
+        'silent'      => !empty($challenge_data['silent']),
+        'visibleStep' => $visible_step,
+        'fcaptcha'    => isset($fcaptcha) && is_array($fcaptcha) ? $fcaptcha : null,
         'i18n'        => [
+            'checking'      => __('Checking your browser...', 'webdecoy'),
+            'loadFailed'    => __('Could not load the verification. Please reload the page.', 'webdecoy'),
             'solving'       => __('Solving challenge...', 'webdecoy'),
             'working'       => __('Working...', 'webdecoy'),
             'unsolvable'    => __('Challenge could not be solved. Please try again.', 'webdecoy'),
@@ -86,13 +94,15 @@ wp_add_inline_script(
         <h1><?php esc_html_e('Checking your browser', 'webdecoy'); ?></h1>
         <p class="subtitle"><?php echo esc_html($message); ?></p>
 
-        <div class="challenge-checkbox" id="challengeBox" role="button" tabindex="0" aria-label="<?php esc_attr_e("Click to verify you are not a robot", 'webdecoy'); ?>">
+        <div class="challenge-checkbox" id="challengeBox" role="button" tabindex="0" aria-label="<?php esc_attr_e("Click to verify you are not a robot", 'webdecoy'); ?>"<?php echo !empty($challenge_data['silent']) ? ' hidden' : ''; ?>>
             <div class="checkbox-box">
                 <span class="check">&#10003;</span>
                 <div class="spinner"></div>
             </div>
             <span class="checkbox-label"><?php esc_html_e("I'm not a robot", 'webdecoy'); ?></span>
         </div>
+
+        <div class="challenge-fcaptcha" id="fcaptchaBox" hidden></div>
 
         <div class="status-text" id="statusText" role="status" aria-live="polite"></div>
         <button class="retry-btn" id="retryBtn"><?php esc_html_e('Try Again', 'webdecoy'); ?></button>

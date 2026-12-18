@@ -34,6 +34,7 @@ Three rapid synthetic failed orders. The fourth checkout attempt refused. Separa
 - **Payment webhooks never blocked** -- Stripe, PayPal, WooPayments, Mollie and other gateway callbacks skip every check
 - **Early blocking (opt-in)** -- A must-use plugin refuses blocked addresses before WordPress loads; never applies to wp-admin, logged-in users or allowlisted addresses
 - **Firewall rules** -- Refuses .env/.git/credential probes, config backups, SQL dumps, phpinfo, web shells, path traversal and SQL/script/command injection in the query string
+- **Silent challenge with a visible fallback** -- The challenge page clears real browsers with nothing to click and shows a checkbox, or FCaptcha when configured, only when that fails
 - **Dashboard & statistics** -- Detection trends, threat breakdown, and recent activity
 
 ## Installation
