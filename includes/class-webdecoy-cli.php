@@ -54,6 +54,9 @@ class WebDecoy_CLI_Command
         'llms_txt_summary'     => ['type' => 'text'],
         'llms_txt_post_types'  => ['type' => 'post_types'],
         'llms_txt_max_items'   => ['type' => 'int', 'min' => 1, 'max' => 200],
+        'xmlrpc_mode'          => ['type' => 'enum', 'values' => ['open', 'limit', 'off']],
+        'xmlrpc_allow_jetpack' => ['type' => 'bool'],
+        'rest_access'          => ['type' => 'enum', 'values' => ['open', 'logged_in']],
     ];
 
     /**
@@ -138,6 +141,8 @@ class WebDecoy_CLI_Command
      *     wp webdecoy config set robots_disallow_categories training_crawler,seo_crawler
      *     wp webdecoy config set robots_disallow_categories none
      *     wp webdecoy config set llms_txt_enabled true
+     *     wp webdecoy config set xmlrpc_mode limit
+     *     wp webdecoy config set rest_access logged_in
      *     wp webdecoy config set llms_txt_post_types page,post,product
      *     wp webdecoy config get sensitivity
      *

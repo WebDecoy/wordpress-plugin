@@ -229,6 +229,11 @@ class WebDecoy_Activator
             'robots_disallow_categories' => [],
             'llms_txt_enabled' => false,
 
+            // New installs refuse XML-RPC system.multicall (one request, hundreds
+            // of password guesses). Deliberately differs from load_options(),
+            // which keeps upgraded sites on 'open' so an update changes nothing.
+            'xmlrpc_mode' => 'limit',
+
             // Blocking Settings
             // Monitor mode on by default: detect and log everything, block nothing,
             // until the owner has seen what enforcement would do. Must match the

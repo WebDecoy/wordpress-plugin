@@ -368,6 +368,56 @@ $wd_entitlements = class_exists('WebDecoy_Cloud_Connect') ? WebDecoy_Cloud_Conne
                         </td>
                     </tr>
                 </table>
+
+                <?php
+                $wd_xmlrpc_mode = WebDecoy_Api_Lockdown::sanitize_xmlrpc_mode($options['xmlrpc_mode'] ?? 'open');
+                $wd_rest_mode = WebDecoy_Api_Lockdown::sanitize_rest_mode($options['rest_access'] ?? 'open');
+                $wd_rest_routes = is_array($options['rest_public_routes'] ?? null) ? $options['rest_public_routes'] : WebDecoy_Api_Lockdown::DEFAULT_PUBLIC_ROUTES;
+                ?>
+                <h3><?php esc_html_e('XML-RPC and REST API', 'webdecoy'); ?></h3>
+                <p class="description">
+                    <?php esc_html_e('Close the endpoints bots use for password guessing and scraping, for every visitor. IP addresses on your allowlist are never refused.', 'webdecoy'); ?>
+                    <?php if (!empty($options['monitor_mode'])) : ?>
+                        <strong><?php esc_html_e('Monitor mode is on: refusals are counted as withheld and requests still go through.', 'webdecoy'); ?></strong>
+                    <?php endif; ?>
+                </p>
+
+                <table class="form-table">
+                    <tr>
+                        <th scope="row"><label for="webdecoy_xmlrpc_mode"><?php esc_html_e('XML-RPC', 'webdecoy'); ?></label></th>
+                        <td>
+                            <select id="webdecoy_xmlrpc_mode" name="webdecoy_options[xmlrpc_mode]">
+                                <option value="open" <?php selected($wd_xmlrpc_mode, 'open'); ?>><?php esc_html_e('Open (WordPress default)', 'webdecoy'); ?></option>
+                                <option value="limit" <?php selected($wd_xmlrpc_mode, 'limit'); ?>><?php esc_html_e('Refuse system.multicall (recommended)', 'webdecoy'); ?></option>
+                                <option value="off" <?php selected($wd_xmlrpc_mode, 'off'); ?>><?php esc_html_e('Off: refuse all XML-RPC requests', 'webdecoy'); ?></option>
+                            </select>
+                            <p class="description"><?php esc_html_e('system.multicall lets one request try hundreds of passwords; no normal client needs it. Turn XML-RPC off if you do not use the WordPress mobile app, a desktop publishing tool or pingbacks.', 'webdecoy'); ?></p>
+                            <label>
+                                <input type="checkbox" name="webdecoy_options[xmlrpc_allow_jetpack]" value="1"
+                                       <?php checked(!empty($options['xmlrpc_allow_jetpack'])); ?> />
+                                <?php esc_html_e('When XML-RPC is off, still let Jetpack connect (Jetpack checks its own signature on these requests)', 'webdecoy'); ?>
+                            </label>
+                            <?php if (!empty($options['traps_xmlrpc'])) : ?>
+                                <p class="description"><?php esc_html_e('The XML-RPC trap above is on, so it answers every xmlrpc.php request before this setting applies.', 'webdecoy'); ?></p>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="webdecoy_rest_access"><?php esc_html_e('REST API', 'webdecoy'); ?></label></th>
+                        <td>
+                            <select id="webdecoy_rest_access" name="webdecoy_options[rest_access]">
+                                <option value="open" <?php selected($wd_rest_mode, 'open'); ?>><?php esc_html_e('Open (WordPress default)', 'webdecoy'); ?></option>
+                                <option value="logged_in" <?php selected($wd_rest_mode, 'logged_in'); ?>><?php esc_html_e('Logged-in users only, except the routes below', 'webdecoy'); ?></option>
+                            </select>
+                            <p class="description"><?php esc_html_e('Stops anonymous scraping of posts, pages and media through /wp-json/. Leave it open for a headless front end or a theme that loads content over the REST API.', 'webdecoy'); ?></p>
+                            <p>
+                                <label for="webdecoy_rest_public_routes"><?php esc_html_e('Routes anyone may use (one per line)', 'webdecoy'); ?></label><br />
+                                <textarea id="webdecoy_rest_public_routes" name="webdecoy_options[rest_public_routes]" rows="5" cols="40" class="code"><?php echo esc_textarea(implode("\n", $wd_rest_routes)); ?></textarea>
+                            </p>
+                            <p class="description"><?php esc_html_e('Route prefixes, such as /wc/store/ for WooCommerce cart and checkout. The defaults cover WooCommerce, embeds, Jetpack, Contact Form 7 and Gravity Forms.', 'webdecoy'); ?></p>
+                        </td>
+                    </tr>
+                </table>
             </div>
 
             <!-- Rules Tab -->
