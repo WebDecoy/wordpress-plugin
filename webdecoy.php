@@ -51,6 +51,8 @@ define('WEBDECOY_PLUGIN_BASENAME', plugin_basename(__FILE__));
 // reads options, because WEBDECOY_DEFAULT_MODE participates in load_options().
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-runtime-config.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-diagnostics.php';
+// Pure decisions plus defaults that load_options() reads, so it loads here too.
+require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-api-lockdown.php';
 
 // Load the SDK (bundled)
 $webdecoy_sdk_paths = [
@@ -299,6 +301,14 @@ final class WebDecoy_Plugin
             'traps_fake_plugins' => true,  // arm fake vulnerable-plugin paths (absent plugins only)
             'traps_xmlrpc' => false,       // trap xmlrpc.php (off: legit clients use it)
             'traps_author_enum' => true,   // trap ?author=N + REST user enumeration
+
+            // XML-RPC and REST API lockdown (WebDecoy_Api_Lockdown). Open here
+            // so an upgrade changes nothing; new installs start with XML-RPC
+            // `limit` (system.multicall refused) from the activator defaults.
+            'xmlrpc_mode' => 'open',          // open | limit | off
+            'xmlrpc_allow_jetpack' => true,   // signed Jetpack requests pass when off
+            'rest_access' => 'open',          // open | logged_in
+            'rest_public_routes' => WebDecoy_Api_Lockdown::DEFAULT_PUBLIC_ROUTES,
 
             // Filter rules: expression-based rules evaluated by the rule engine.
             // Each entry: ['expression'=>string, 'action'=>'block'|'throttle',
@@ -934,6 +944,11 @@ final class WebDecoy_Plugin
             add_action('register_form', [$this, 'inject_register_honeypot']);
         }
 
+        // REST API lockdown, only when the owner has closed it.
+        if (WebDecoy_Api_Lockdown::sanitize_rest_mode($this->options['rest_access'] ?? 'open') !== 'open') {
+            add_filter('rest_pre_dispatch', [$this, 'guard_rest_access'], 5, 3);
+        }
+
         // WooCommerce may load after this plugin. Register checkout callbacks
         // only after all plugin entry points and our includes have loaded.
         add_action('plugins_loaded', [$this, 'register_woocommerce_hooks'], 20);
@@ -1291,6 +1306,12 @@ final class WebDecoy_Plugin
             }
         }
 
+        // XML-RPC lockdown. After the rule engine, so an xmlrpc.php trap still
+        // records its hit first, and after the allowlist above, so an
+        // allowlisted client (a publishing tool, a backup service) is never
+        // refused.
+        $this->apply_xmlrpc_lockdown($ip);
+
         // Rate limiting now runs as a rule inside the engine above (THROTTLE →
         // 429 + Retry-After + X-RateLimit-* headers), so it evaluates in order
         // with tripwires and filters rather than as a separate pre-check.
@@ -1340,6 +1361,100 @@ final class WebDecoy_Plugin
         if ($result->shouldBlock($this->options['min_score_to_block'])) {
             $this->handle_blocking($result, $ip);
         }
+    }
+
+    /**
+     * Refuse an XML-RPC request the lockdown setting closes. In monitor mode
+     * (or any other suppressed state) the refusal is counted as withheld and
+     * the request goes through.
+     */
+    private function apply_xmlrpc_lockdown(string $ip): void
+    {
+        if (!defined('XMLRPC_REQUEST') || !XMLRPC_REQUEST) {
+            return;
+        }
+        $mode = WebDecoy_Api_Lockdown::sanitize_xmlrpc_mode($this->options['xmlrpc_mode'] ?? 'open');
+        if ($mode === 'open') {
+            return;
+        }
+
+        // xmlrpc.php has already read the body into this global before
+        // WordPress loaded; php://input is the fallback.
+        $body = isset($GLOBALS['HTTP_RAW_POST_DATA']) && is_string($GLOBALS['HTTP_RAW_POST_DATA'])
+            ? $GLOBALS['HTTP_RAW_POST_DATA']
+            // phpcs:ignore WordPressVIPMinimum.Performance.FetchingRemoteData.FileGetContentsRemoteFile -- Reads this request's own body (php://input), never a remote URL.
+            : (string) file_get_contents('php://input', false, null, 0, 4096);
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Jetpack's own request flag, read only to decide whether Jetpack verifies this request.
+        $for = isset($_GET['for']) ? sanitize_key(wp_unslash($_GET['for'])) : '';
+        $jetpack_request = $for === 'jetpack' && defined('JETPACK__VERSION');
+
+        $decision = WebDecoy_Api_Lockdown::xmlrpc_decision(
+            $mode,
+            WebDecoy_Api_Lockdown::xmlrpc_method($body),
+            $jetpack_request,
+            !empty($this->options['xmlrpc_allow_jetpack'])
+        );
+        if ($decision === '') {
+            return;
+        }
+
+        $reason = $decision === WebDecoy_Api_Lockdown::REFUSE_MULTICALL
+            ? 'XML-RPC: system.multicall refused'
+            : 'XML-RPC: disabled';
+        $suppression = $this->suppression_reason();
+        if ($suppression !== '') {
+            do_action('webdecoy_enforcement_suppressed', $ip, $suppression, null);
+            $this->record_suppressed_action($suppression, $reason);
+            return;
+        }
+
+        WebDecoy_Request_Counts::mark('blocked');
+        WebDecoy_Api_Lockdown::send_xmlrpc_refusal($decision);
+    }
+
+    /**
+     * REST API lockdown: refuse anonymous requests to routes the owner has not
+     * listed as public. Runs on rest_pre_dispatch, after REST authentication,
+     * so application passwords and nonce-checked cookies count as logged in.
+     *
+     * @param mixed            $result  a response another filter already chose, else null
+     * @param \WP_REST_Server  $server
+     * @param \WP_REST_Request $request
+     * @return mixed
+     */
+    public function guard_rest_access($result, $server, $request)
+    {
+        unset($server);
+        if ($result !== null || !($request instanceof \WP_REST_Request)) {
+            return $result;
+        }
+        if ((defined('WEBDECOY_DISABLE') && WEBDECOY_DISABLE) || empty($this->options['enabled'])) {
+            return $result;
+        }
+        $routes = is_array($this->options['rest_public_routes'] ?? null) ? $this->options['rest_public_routes'] : [];
+        if (!WebDecoy_Api_Lockdown::rest_should_refuse((string) ($this->options['rest_access'] ?? 'open'), is_user_logged_in(), (string) $request->get_route(), $routes)) {
+            return $result;
+        }
+
+        $ip = $this->get_client_ip();
+        if ((new WebDecoy_Blocker())->is_allowlisted($ip)) {
+            return $result;
+        }
+
+        $suppression = $this->suppression_reason();
+        if ($suppression !== '') {
+            do_action('webdecoy_enforcement_suppressed', $ip, $suppression, null);
+            $this->record_suppressed_action($suppression, 'REST API: anonymous request refused');
+            return $result;
+        }
+
+        WebDecoy_Request_Counts::mark('blocked');
+        return new \WP_Error(
+            'rest_login_required',
+            __('The REST API on this site is available to logged-in users only.', 'webdecoy'),
+            ['status' => 403]
+        );
     }
 
     /**
@@ -2657,6 +2772,14 @@ final class WebDecoy_Plugin
         $sanitized['traps_fake_plugins'] = !empty($input['traps_fake_plugins']);
         $sanitized['traps_xmlrpc'] = !empty($input['traps_xmlrpc']);
         $sanitized['traps_author_enum'] = !empty($input['traps_author_enum']);
+        $sanitized['xmlrpc_mode'] = WebDecoy_Api_Lockdown::sanitize_xmlrpc_mode($input['xmlrpc_mode'] ?? 'open');
+        $sanitized['xmlrpc_allow_jetpack'] = !empty($input['xmlrpc_allow_jetpack']);
+        $sanitized['rest_access'] = WebDecoy_Api_Lockdown::sanitize_rest_mode($input['rest_access'] ?? 'open');
+        // A save that does not carry the field keeps the stored list: an empty
+        // list in logged_in mode would close WooCommerce checkout.
+        $sanitized['rest_public_routes'] = array_key_exists('rest_public_routes', $input)
+            ? WebDecoy_Api_Lockdown::sanitize_public_routes($input['rest_public_routes'])
+            : (is_array($this->options['rest_public_routes'] ?? null) ? $this->options['rest_public_routes'] : WebDecoy_Api_Lockdown::DEFAULT_PUBLIC_ROUTES);
         $sanitized['filter_rules'] = $this->sanitize_filter_rules($input['filter_rules'] ?? []);
 
         // Form Protection
