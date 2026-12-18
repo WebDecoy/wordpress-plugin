@@ -107,6 +107,7 @@ Most attacks on a WordPress site never touch a page. They go straight to xmlrpc.
 * **Login lockouts**: after 5 failed logins in 15 minutes an address cannot log in for 10 minutes, then an hour, then a day if it keeps trying. Failures spread across one network (/24 or /64) lock out the network, but only when at least three different addresses failed, so one person cannot lock out an office. On by default for new installs
 * **Repeat offenders**: an address blocked again within a week is blocked for longer, up to 30 days, and you can choose to block a whole network once three of its addresses are blocked within a day
 * **Two-factor login**: users turn on authenticator-app codes (Google Authenticator, Microsoft Authenticator, 1Password, Authy and others) from their profile, with ten single-use backup codes. You can require it for administrators. The setup QR code is drawn on your own server, and the secret is stored encrypted
+* **Security headers**: nosniff, Referrer-Policy and clickjacking protection (on by default for new installs), plus optional HSTS and a starter Content-Security-Policy that leaves scripts and styles alone. Post embeds keep working, and a header your server or another plugin already sends is left alone
 * XML-RPC and REST API lockdown, and country and network (ASN) blocking with optional end dates (see above)
 * Request counts for blocks, throttles, challenges, and withheld enforcement
 * Detection history, blocked IP management, and CSV export
@@ -252,6 +253,9 @@ Yes, under Settings > Rules > Block Countries and Networks. Pick a country or en
 = Does WebDecoy have two-factor login? =
 Yes. Each user can turn it on under Users > Profile: scan the QR code with an authenticator app, enter the code it shows, and save the ten backup codes. From then on a password alone is not enough to log in. Under Settings > Forms you can require it for administrators. Apps and scripts that log in with a password (XML-RPC) need an application password instead. If someone loses their phone and backup codes, an administrator can turn it off on that user's profile, or run `wp webdecoy two-factor disable <user>`.
 
+= Does WebDecoy add security headers? =
+Yes, under Settings > Blocking > Security Headers. Each header is a checkbox: X-Content-Type-Options, Referrer-Policy and X-Frame-Options are on by default for new installs. Strict-Transport-Security (sent only over HTTPS, for one year, without includeSubDomains or preload) and a starter Content-Security-Policy (blocks object and embed tags and base-address changes, upgrades insecure requests, does not restrict scripts or styles) are off until you turn them on. A header your server or another plugin already sends is never replaced, and embeds of your posts on other sites keep working.
+
 = Does WebDecoy limit login attempts? =
 Yes. Turn on login lockouts under Settings > Forms (Login). After five failed logins in 15 minutes (you can choose 3 to 20) an address is locked out of logging in for 10 minutes, then an hour, then a day if it keeps trying; the lockouts reset after a quiet day. Attacks spread across many addresses in one network are locked out as a network once at least three different addresses have failed. A locked-out address cannot log in even with the right password, through the login page or XML-RPC. Allowlisted addresses are never locked out, monitor mode only records lockouts, and `wp webdecoy unlock <ip>` lifts one.
 
@@ -325,6 +329,7 @@ The bundled good-bot list (sdk/src/GoodBotList.php) stores a documentation URL f
 == Changelog ==
 
 = Unreleased =
+* New: Security headers (Settings > Blocking): X-Content-Type-Options, Referrer-Policy and X-Frame-Options, plus optional HSTS (HTTPS only, one year) and a starter Content-Security-Policy that does not restrict scripts or styles. Headers already sent by the server or another plugin are left alone; post embeds keep working. The first three are on for new installs; upgrades keep all off until you turn them on
 * New: Two-factor login. Users turn on authenticator-app codes from their profile and get ten single-use backup codes; a password alone no longer logs them in. Codes work once and allow for a phone clock that is 30 seconds off. Wrong codes count toward login lockouts. Application passwords keep working for apps. You can require it for administrators (Settings > Forms). `wp webdecoy two-factor status|disable <user>` for recovery
 * New: Login lockouts. Five failed logins in 15 minutes lock an address out of logging in for 10 minutes, then an hour, then a day for an address that keeps trying. Failures from at least three addresses in one network (/24 or /64) lock out the network. Allowlisted addresses are never locked out; `wp webdecoy unlock <ip>` lifts a lockout. On for new installs, off for upgrades until you turn it on under Settings > Forms
 * New: Repeat offenders are blocked for longer: an automatic block within a week of the last one lasts 6 times the block duration, then 24 times, up to 30 days. Blocks you add yourself keep their duration. On for new installs, off for upgrades

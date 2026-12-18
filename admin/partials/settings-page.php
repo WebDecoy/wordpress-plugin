@@ -1055,6 +1055,41 @@ $wd_entitlements = class_exists('WebDecoy_Cloud_Connect') ? WebDecoy_Cloud_Conne
                         </td>
                     </tr>
                 </table>
+
+                <h3><?php esc_html_e('Security Headers', 'webdecoy'); ?></h3>
+                <p class="description"><?php esc_html_e('Headers that tell browsers to protect your visitors. Each one is skipped if your server or another plugin already sends it. Pages served from a page cache keep the headers they were cached with.', 'webdecoy'); ?></p>
+                <table class="form-table">
+                    <tr>
+                        <th scope="row"><?php esc_html_e('Headers', 'webdecoy'); ?></th>
+                        <td>
+                            <label>
+                                <input type="checkbox" name="webdecoy_options[header_nosniff]" value="1" <?php checked(!empty($options['header_nosniff'])); ?> />
+                                <code>X-Content-Type-Options: nosniff</code>
+                            </label>
+                            <p class="description" style="margin:0 0 10px 24px"><?php esc_html_e('Stops browsers guessing a file type, so an uploaded file cannot be run as a script.', 'webdecoy'); ?></p>
+                            <label>
+                                <input type="checkbox" name="webdecoy_options[header_referrer]" value="1" <?php checked(!empty($options['header_referrer'])); ?> />
+                                <code>Referrer-Policy: strict-origin-when-cross-origin</code>
+                            </label>
+                            <p class="description" style="margin:0 0 10px 24px"><?php esc_html_e('Other sites see only your domain when a visitor follows a link, never the full page address.', 'webdecoy'); ?></p>
+                            <label>
+                                <input type="checkbox" name="webdecoy_options[header_frame]" value="1" <?php checked(!empty($options['header_frame'])); ?> />
+                                <code>X-Frame-Options: SAMEORIGIN</code>
+                            </label>
+                            <p class="description" style="margin:0 0 10px 24px"><?php esc_html_e('Other sites cannot show your pages inside a frame, which stops clickjacking. Post embeds still work.', 'webdecoy'); ?></p>
+                            <label>
+                                <input type="checkbox" name="webdecoy_options[header_hsts]" value="1" <?php checked(!empty($options['header_hsts'])); ?> />
+                                <code>Strict-Transport-Security (one year)</code>
+                            </label>
+                            <p class="description" style="margin:0 0 10px 24px"><?php esc_html_e('Browsers always use HTTPS for this site. Sent only over HTTPS. Turn on only if the whole site works over HTTPS: browsers remember it for a year.', 'webdecoy'); ?></p>
+                            <label>
+                                <input type="checkbox" name="webdecoy_options[header_csp]" value="1" <?php checked(!empty($options['header_csp'])); ?> />
+                                <code>Starter Content-Security-Policy</code>
+                            </label>
+                            <p class="description" style="margin:0 0 10px 24px"><?php esc_html_e('Blocks object and embed tags (old browser plugins, and PDFs embedded that way) and changes to the page base address, and upgrades insecure requests over HTTPS. It does not restrict scripts or styles, so themes keep working.', 'webdecoy'); ?></p>
+                        </td>
+                    </tr>
+                </table>
             </div>
 
             <!-- Forms Tab -->

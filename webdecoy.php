@@ -56,6 +56,7 @@ require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-api-lockdown.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-payment-webhooks.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-geo-rules.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-two-factor-login.php';
+require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-security-headers.php';
 // The early blocking must-use plugin may already have loaded the gate.
 if (!class_exists('WebDecoy_Early_Gate', false)) {
     require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-early-gate.php';
@@ -272,6 +273,13 @@ final class WebDecoy_Plugin
             // Refuse exploit and secret-probe URLs (WebDecoy\Rules\FirewallRule).
             // Off for sites upgrading from earlier versions; new installs turn it on.
             'firewall_enabled' => false,
+            // Security headers change how browsers treat the site, so an
+            // upgrade never turns them on; new installs get the safe three.
+            'header_nosniff' => false,
+            'header_referrer' => false,
+            'header_frame' => false,
+            'header_hsts' => false,
+            'header_csp' => false,
             // Groups the owner switched off. Stored as the exceptions so groups
             // added in a later release apply without a settings save.
             'firewall_disabled_groups' => [],
@@ -986,6 +994,20 @@ final class WebDecoy_Plugin
             add_filter('authenticate', [$this, 'enforce_login_lockout'], 99, 3);
             add_action('wp_login_failed', [$this, 'record_login_failure'], 10, 2);
             add_action('wp_login', [$this, 'clear_login_failures'], 10, 1);
+        }
+
+        // Security headers. Front end at template_redirect (after the query,
+        // so embeds are known and keep working in other sites); wp-admin and
+        // the login page too.
+        if (WebDecoy_Security_Headers::any_enabled($this->options)) {
+            add_action('template_redirect', function (): void {
+                WebDecoy_Security_Headers::send($this->options, false);
+            }, 0);
+            foreach (['admin_init', 'login_init'] as $hook) {
+                add_action($hook, function (): void {
+                    WebDecoy_Security_Headers::send($this->options, true);
+                }, 0);
+            }
         }
 
         // Two-factor login. Runs after the lockout (last authenticate priority): a locked-out
@@ -3035,6 +3057,9 @@ final class WebDecoy_Plugin
         $sanitized['ip_allowlist'] = $allowlist === '' ? [] : explode("\n", $allowlist);
         $sanitized['early_blocking'] = !empty($input['early_blocking']);
         $sanitized['firewall_enabled'] = !empty($input['firewall_enabled']);
+        foreach (WebDecoy_Security_Headers::OPTIONS as $header_option) {
+            $sanitized[$header_option] = !empty($input[$header_option]);
+        }
         // The form posts the groups left on; a save that does not carry the
         // field (another form, the CLI) keeps the stored exceptions.
         $sanitized['firewall_disabled_groups'] = array_key_exists('firewall_groups_present', $input)
