@@ -60,6 +60,7 @@ if (!class_exists('WebDecoy_Early_Gate', false)) {
     require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-early-gate.php';
 }
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-early-blocking.php';
+require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-firewall-settings.php';
 
 // Load the SDK (bundled)
 $webdecoy_sdk_paths = [
@@ -95,6 +96,7 @@ foreach ($webdecoy_sdk_paths as $webdecoy_sdk_path) {
         require_once $webdecoy_sdk_path . 'src/Rules/ViolationEvent.php';
         require_once $webdecoy_sdk_path . 'src/Rules/RuleEngine.php';
         require_once $webdecoy_sdk_path . 'src/Rules/TripwireRule.php';
+        require_once $webdecoy_sdk_path . 'src/Rules/FirewallRule.php';
         // Filter expression language (tokenizer → parser → evaluator).
         require_once $webdecoy_sdk_path . 'src/Rules/Filter/FilterSyntaxException.php';
         require_once $webdecoy_sdk_path . 'src/Rules/Filter/Tokenizer.php';
@@ -266,6 +268,12 @@ final class WebDecoy_Plugin
             // Refuse blocked addresses from a must-use plugin before WordPress
             // loads. Opt-in: it writes a file to wp-content/mu-plugins.
             'early_blocking' => false,
+            // Refuse exploit and secret-probe URLs (WebDecoy\Rules\FirewallRule).
+            // Off for sites upgrading from earlier versions; new installs turn it on.
+            'firewall_enabled' => false,
+            // Groups the owner switched off. Stored as the exceptions so groups
+            // added in a later release apply without a settings save.
+            'firewall_disabled_groups' => [],
             'block_action' => 'block',
             // 93% of hostile addresses are gone inside an hour, so a longer default
             // buys almost nothing against the adversary and carries a full extra day
@@ -1575,6 +1583,16 @@ final class WebDecoy_Plugin
             ]);
         }
 
+        // Firewall: exploit and secret-probe patterns in the URL. Editors and
+        // administrators are exempt, so a logged-in author previewing a post
+        // about SQL never trips it.
+        if (!empty($this->options['firewall_enabled']) && !current_user_can('edit_posts')) {
+            $rules[] = new \WebDecoy\Rules\FirewallRule([
+                'rawUri' => $this->raw_request_uri(),
+                'groups' => WebDecoy_Firewall_Settings::active_groups($this->options['firewall_disabled_groups'] ?? []),
+            ]);
+        }
+
         // Filter (expression) rules. A malformed stored expression is skipped
         // defensively so it can never fatal a request (it was already flagged in
         // the admin on save). Track whether any rule needs IP enrichment.
@@ -2179,6 +2197,17 @@ final class WebDecoy_Plugin
      *
      * @return string
      */
+    /**
+     * The request URI exactly as received, for pattern matching only. Never
+     * output or stored as-is: sanitize_text_field() would strip the encoded
+     * sequences the firewall looks for.
+     */
+    private function raw_request_uri(): string
+    {
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPressVIPMinimum.Variables.RestrictedVariables.cache_constraints___SERVER__REQUEST_URI__ -- Matched against fixed patterns only; never output or stored. Sanitizing would remove what is being matched.
+        return isset($_SERVER['REQUEST_URI']) ? (string) wp_unslash($_SERVER['REQUEST_URI']) : '/';
+    }
+
     private function get_request_path(): string
     {
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized with sanitize_text_field below
@@ -2851,6 +2880,12 @@ final class WebDecoy_Plugin
         $allowlist = $this->sanitize_trusted_proxies($input['ip_allowlist'] ?? '');
         $sanitized['ip_allowlist'] = $allowlist === '' ? [] : explode("\n", $allowlist);
         $sanitized['early_blocking'] = !empty($input['early_blocking']);
+        $sanitized['firewall_enabled'] = !empty($input['firewall_enabled']);
+        // The form posts the groups left on; a save that does not carry the
+        // field (another form, the CLI) keeps the stored exceptions.
+        $sanitized['firewall_disabled_groups'] = array_key_exists('firewall_groups_present', $input)
+            ? WebDecoy_Firewall_Settings::disabled_from_enabled(is_array($input['firewall_groups'] ?? null) ? $input['firewall_groups'] : [])
+            : WebDecoy_Firewall_Settings::clean($this->options['firewall_disabled_groups'] ?? []);
         if (WebDecoy_Runtime_Config::forced_monitor_mode() !== null) {
             // The mode is forced by WEBDECOY_DEFAULT_MODE and its checkbox is
             // disabled, so the form never posts it. Carry the STORED value

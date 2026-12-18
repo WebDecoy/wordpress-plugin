@@ -103,6 +103,7 @@ Most attacks on a WordPress site never touch a page. They go straight to xmlrpc.
 * User-agent and header checks, browser automation signals, and behavior analysis
 * Rate limits, expiring IP or CIDR blocks, and an IP allowlist
 * Early blocking (opt-in): blocked addresses are refused by a small must-use plugin before WordPress, themes and other plugins load, so server load stays flat during an attack. Never applies to wp-admin, logged-in users, allowlisted addresses or payment callbacks
+* Firewall rules: requests hunting for .env files, Git metadata, cloud credentials, wp-config.php backups, database dumps or phpinfo pages, web shells, PHP in the uploads folder, path traversal, and SQL, script or command injection in the query string are refused before any plugin or theme code sees them, and the address is blocked. On by default for new installs; editors and administrators are never checked
 * XML-RPC and REST API lockdown, and country and network (ASN) blocking with optional end dates (see above)
 * Request counts for blocks, throttles, challenges, and withheld enforcement
 * Detection history, blocked IP management, and CSV export
@@ -245,6 +246,9 @@ Yes, under Settings > Tripwires > XML-RPC and REST API. Refusing system.multical
 
 Yes, under Settings > Rules > Block Countries and Networks. Pick a country or enter a network number (ASN, for example AS16509), and block it permanently or until a date. On sites behind Cloudflare, country blocking is free and uses the country Cloudflare attaches to each request, trusted only when the request really comes from Cloudflare. Network blocking, and country blocking on other sites, needs WebDecoy Cloud for the location data.
 
+= Does WebDecoy include a firewall? =
+Yes. Firewall Rules (Settings > Tripwires) refuse the requests attackers send when they hunt for leaked secrets or a vulnerable script: .env and Git files, cloud credentials, configuration backups, database dumps, phpinfo pages, web shells, path traversal, and SQL, script or command injection in the query string. The patterns come from probe traffic WebDecoy sensors see and match nothing a visitor or search engine asks for. Each group can be switched off, every refusal is listed on the Detections page, and in monitor mode matches are recorded without refusing anything.
+
 = Can WebDecoy block bots before WordPress loads? =
 
 Yes, with Early blocking under Settings > Blocking. WebDecoy installs a small must-use plugin that refuses addresses on your block list before WordPress, your theme and other plugins load. It never applies to wp-admin, logged-in users, allowlisted addresses, payment callbacks or search engine crawlers, refuses nothing in monitor mode, and reads a block list signed with your site's secret keys so an edited file is ignored. Turning it off or deactivating WebDecoy removes the file. Not yet available on multisite.
@@ -305,6 +309,9 @@ The bundled good-bot list (sdk/src/GoodBotList.php) stores a documentation URL f
 8. Dashboard widget: local crawler counts, AI referrals and detection activity (demo data)
 
 == Changelog ==
+
+= Unreleased =
+* New: Firewall rules. Exploit and secret-probe requests (.env, .git, cloud credential files, wp-config.php backups, SQL dumps, phpinfo, web shells, PHP in uploads, path traversal, cloud metadata requests, and SQL, script or command injection in the query string) are refused and the address blocked. On for new installs, off for upgrades until you turn it on under Settings > Tripwires
 
 = 2.19.0 =
 * New: early blocking (opt-in, Settings > Blocking). A must-use plugin refuses addresses on your block list before WordPress, themes and other plugins load. It never applies to wp-admin, logged-in users, allowlisted addresses, payment callbacks or search engine crawlers, refuses nothing in monitor mode, and is removed when turned off or when WebDecoy is deactivated. Single sites only for now.

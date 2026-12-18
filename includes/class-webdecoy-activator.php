@@ -233,6 +233,7 @@ class WebDecoy_Activator
             // of password guesses). Deliberately differs from load_options(),
             // which keeps upgraded sites on 'open' so an update changes nothing.
             'xmlrpc_mode' => 'limit',
+            'firewall_enabled' => true,
 
             // Blocking Settings
             // Monitor mode on by default: detect and log everything, block nothing,
