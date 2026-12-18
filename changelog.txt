@@ -1,5 +1,11 @@
 *** WebDecoy Bot Detection Changelog ***
 
+= 2.18.0 - 2026-12-18 =
+* New: XML-RPC and REST API lockdown. Refuse system.multicall (one request, hundreds of password guesses) or XML-RPC entirely, with an option to keep Jetpack connected, and limit the REST API to logged-in users with a list of routes that stay public, including WooCommerce checkout. New installs refuse system.multicall by default; upgrading sites keep both open until changed.
+* New: country and network (ASN) blocking on the Rules tab, each entry permanent or with an end date. Free on sites behind Cloudflare, using the country Cloudflare attaches to requests that really come from Cloudflare; networks, and countries on other sites, use WebDecoy Cloud.
+* New: payment provider callbacks (Stripe, PayPal, WooPayments, Mollie and other WooCommerce gateways) are never blocked, even from a blocked address or with the REST API locked down. Add routes with the `webdecoy_payment_webhook_routes` filter.
+* All three follow monitor mode: until you switch to blocking, refusals are only counted.
+
 = 2.17.10 - 2026-12-17 =
 * Improved: names 13 more bots and crawlers (495 in total), including NewsHuntBot, HaloBot (HaloScan), MirendilBot, DVbot (DoubleVerify), GrapescaleBot and TLDWPTechBot.
 * Improved: on connected sites, the hourly check-in also reports whether the plugin is set to monitor or block and whether Block AI crawlers is on, so WebDecoy Cloud can show if the site refuses anything. Nothing about visitors is sent.
