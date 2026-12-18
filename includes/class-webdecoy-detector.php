@@ -194,6 +194,16 @@ class WebDecoy_Detector
      *
      * @return array|null Bot info or null
      */
+    /**
+     * Whether a verdict lets a request past an existing IP block: a good bot
+     * whose address passed DNS verification. The one answer for that question,
+     * used by the plugin and mirrored by the early blocking gate.
+     */
+    public static function passes_ip_block(\WebDecoy\DetectionResult $result): bool
+    {
+        return $result->isGoodBot() && $result->hasFlag('verified_good_bot');
+    }
+
     public function identify_bot(): ?array
     {
         $ua = $this->detector->getSignalCollector()->getUserAgent();

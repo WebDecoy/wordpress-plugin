@@ -1313,10 +1313,12 @@ final class WebDecoy_Plugin
         }
 
         // Detection continues in every suppressed state; only the 403 is withheld.
-        // A verified crawler the site allows is never held to an automatic IP
-        // block: Googlebot and Semrush Site Audit render pages in headless
-        // Chrome, and an earlier browser report could have blocked their IP.
-        if ($blocker->is_blocked($ip) && !$this->enforcement_suppressed() && !$this->is_allowed_good_bot()) {
+        // A crawler the site allows whose address verifies by DNS (Googlebot,
+        // Bingbot...) is never held to an IP block: Googlebot renders pages in
+        // headless Chrome, and an earlier browser report could have blocked it.
+        // Crawlers that cannot be verified get no pass here: the User-Agent is
+        // the client's to choose.
+        if ($blocker->is_blocked($ip) && !$this->enforcement_suppressed() && !$this->is_verified_allowed_crawler()) {
             $this->block_request(__('Your IP has been blocked.', 'webdecoy'));
             return;
         }
@@ -1884,12 +1886,31 @@ final class WebDecoy_Plugin
      */
     private function is_allowed_good_bot(): bool
     {
+        $result = $this->allowed_bot_result();
+        return $result !== null && $result->isGoodBot();
+    }
+
+    /**
+     * Whether an existing IP block should let this request through: only a
+     * crawler the site allows whose address passed reverse and forward DNS.
+     * A User-Agent alone never lifts a block; curl, Wget, monitoring and SEO
+     * tools publish no DNS to check, so any client could claim to be one.
+     */
+    private function is_verified_allowed_crawler(): bool
+    {
+        $result = $this->allowed_bot_result();
+        return $result !== null && WebDecoy_Detector::passes_ip_block($result);
+    }
+
+    /** The detector's verdict for a request that names a known bot, or null. */
+    private function allowed_bot_result(): ?\WebDecoy\DetectionResult
+    {
         require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-detector.php';
         $detector = new WebDecoy_Detector($this->options);
         if ($detector->identify_bot() === null) {
-            return false;
+            return null;
         }
-        return $detector->analyze()->isGoodBot();
+        return $detector->analyze();
     }
 
     /**
