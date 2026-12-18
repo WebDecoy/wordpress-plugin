@@ -253,6 +253,8 @@ class WebDecoy_Activator
             // Form Protection
             'protect_comments' => true,
             'protect_login' => true,
+            'login_lockout' => true,
+            'escalate_blocks' => true,
             'protect_registration' => true,
             'inject_honeypot' => true,
 

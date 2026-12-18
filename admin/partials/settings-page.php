@@ -1019,6 +1019,20 @@ $wd_entitlements = class_exists('WebDecoy_Cloud_Connect') ? WebDecoy_Cloud_Conne
                                    value="<?php echo esc_attr($options['block_duration'] ?? 1); ?>"
                                    min="0" step="1" class="small-text" />
                             <?php esc_html_e('hours (0 = permanent)', 'webdecoy'); ?>
+                            <p>
+                                <label>
+                                    <input type="checkbox" name="webdecoy_options[escalate_blocks]" value="1" <?php checked(!empty($options['escalate_blocks'])); ?> />
+                                    <?php esc_html_e('Block repeat offenders for longer', 'webdecoy'); ?>
+                                </label>
+                            </p>
+                            <p class="description"><?php esc_html_e('An address blocked again within a week of its last automatic block is blocked for 6 times the duration, and after that 24 times, up to 30 days. Blocks you add yourself keep the duration you choose.', 'webdecoy'); ?></p>
+                            <p>
+                                <label>
+                                    <input type="checkbox" name="webdecoy_options[subnet_blocks]" value="1" <?php checked(!empty($options['subnet_blocks'])); ?> />
+                                    <?php esc_html_e('Block the whole network when three of its addresses are blocked within a day', 'webdecoy'); ?>
+                                </label>
+                            </p>
+                            <p class="description"><?php esc_html_e('Networks are /24 for IPv4 and /64 for IPv6. Catches attacks that rotate through neighbouring addresses. Leave it off if many of your visitors share a mobile carrier or office network.', 'webdecoy'); ?></p>
                         </td>
                     </tr>
                     <tr>
@@ -1066,6 +1080,14 @@ $wd_entitlements = class_exists('WebDecoy_Cloud_Connect') ? WebDecoy_Cloud_Conne
                                        <?php checked($options['protect_login'] ?? true); ?> />
                                 <?php esc_html_e('Protect login form from brute force attacks', 'webdecoy'); ?>
                             </label>
+                            <br />
+                            <label>
+                                <input type="checkbox" name="webdecoy_options[login_lockout]" value="1" <?php checked(!empty($options['login_lockout'])); ?> />
+                                <?php esc_html_e('Lock out an address after', 'webdecoy'); ?>
+                            </label>
+                            <input type="number" name="webdecoy_options[login_max_attempts]" value="<?php echo esc_attr((string) ($options['login_max_attempts'] ?? 5)); ?>" min="3" max="20" step="1" class="small-text" aria-label="<?php esc_attr_e('Failed logins before a lockout', 'webdecoy'); ?>" />
+                            <?php esc_html_e('failed logins in 15 minutes', 'webdecoy'); ?>
+                            <p class="description"><?php esc_html_e('Lockouts last 10 minutes, then an hour, then a day for an address that keeps trying, and reset after a quiet day. Failures from many addresses in one network (/24 or /64) lock out that network, but only when at least three different addresses failed, so one person cannot lock out an office. A locked-out address cannot log in even with the right password. Allowlisted addresses are never locked out; to lift a lockout, run wp webdecoy unlock with the address.', 'webdecoy'); ?></p>
                         </td>
                     </tr>
                     <tr>
