@@ -44,6 +44,10 @@ class WebDecoy_CLI_Command
         'block_ai_crawlers'    => ['type' => 'bool'],
         'protect_comments'     => ['type' => 'bool'],
         'protect_login'        => ['type' => 'bool'],
+        'login_lockout'        => ['type' => 'bool'],
+        'login_max_attempts'   => ['type' => 'int', 'min' => 3, 'max' => 20],
+        'escalate_blocks'      => ['type' => 'bool'],
+        'subnet_blocks'        => ['type' => 'bool'],
         'protect_registration' => ['type' => 'bool'],
         'rate_limit_enabled'   => ['type' => 'bool'],
         'rate_limit_requests'  => ['type' => 'int', 'min' => 1, 'max' => 100000],
@@ -206,6 +210,30 @@ class WebDecoy_CLI_Command
             \WP_CLI::warning('WEBDECOY_DEFAULT_MODE is defined in wp-config.php and overrides this setting at runtime.');
         }
         \WP_CLI::success("{$key} = " . self::display_value($key, $options));
+    }
+
+    /**
+     * Lift login lockouts for an address and its network.
+     *
+     * ## OPTIONS
+     *
+     * <ip>
+     * : The IPv4 or IPv6 address that is locked out.
+     *
+     * ## EXAMPLES
+     *
+     *     wp webdecoy unlock 203.0.113.7
+     *
+     * @when after_wp_load
+     */
+    public function unlock($args, $assoc_args): void
+    {
+        $ip = (string) ($args[0] ?? '');
+        if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+            \WP_CLI::error('Not a valid IP address.');
+        }
+        (new WebDecoy_Lockouts())->unlock($ip);
+        \WP_CLI::success("Login lockouts lifted for {$ip} and " . WebDecoy_Lockouts::subnet_of($ip) . '.');
     }
 
     /**

@@ -17,6 +17,8 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+require_once __DIR__ . '/class-webdecoy-lockouts.php';
+
 /**
  * WebDecoy Blocker Class
  */
@@ -78,6 +80,19 @@ class WebDecoy_Blocker
             }
         }
 
+        // Repeat offenders: an automatic block soon after an earlier one is
+        // longer. A block a human typed keeps exactly the duration they chose.
+        $options = get_option('webdecoy_options', []);
+        $options = is_array($options) ? $options : [];
+        if (!$force && !empty($options['escalate_blocks'])) {
+            $lockouts = new WebDecoy_Lockouts();
+            $escalated = $lockouts->escalate_block($ip, $duration_hours);
+            if ($escalated !== $duration_hours) {
+                $reason .= sprintf(' (repeat offender: %d h)', (int) $escalated);
+                $duration_hours = $escalated;
+            }
+        }
+
         $table = esc_sql($wpdb->prefix . 'webdecoy_blocked_ips');
 
         $expires_at = null;
@@ -123,7 +138,30 @@ class WebDecoy_Blocker
         wp_cache_delete('webdecoy_blocked_' . $ip, 'webdecoy');
         self::blocks_changed();
 
+        // Several addresses in one network blocked within a day: block the
+        // network (opt-in). The network block goes through the same guards,
+        // and never wider than /24 or /48 from an automatic decision.
+        if ($result !== false && !$force && !empty($options['subnet_blocks']) && strpos($ip, '/') === false) {
+            $subnet = (new WebDecoy_Lockouts())->note_block_for_subnet($ip);
+            if ($subnet !== '' && !$this->is_blocked_exact($subnet)) {
+                $this->block(
+                    $subnet,
+                    sprintf('Network block: %d addresses in %s blocked within a day', WebDecoy_Lockouts::SUBNET_MIN_ADDRESSES, $subnet),
+                    $duration_hours
+                );
+            }
+        }
+
         return $result !== false;
+    }
+
+    /** Whether this exact address or range already has a row. */
+    private function is_blocked_exact(string $ip_or_range): bool
+    {
+        global $wpdb;
+        $table = esc_sql($wpdb->prefix . 'webdecoy_blocked_ips');
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read-before-insert of a network block; runs only when a network crosses the threshold.
+        return (bool) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$table} WHERE ip_address = %s", $ip_or_range));
     }
 
     /**

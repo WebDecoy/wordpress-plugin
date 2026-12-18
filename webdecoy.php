@@ -342,6 +342,14 @@ final class WebDecoy_Plugin
             // Form Protection
             'protect_comments' => true,
             'protect_login' => true,
+            // Failed-login lockouts (WebDecoy_Lockouts). Off for sites upgrading
+            // from earlier versions; new installs turn it on.
+            'login_lockout' => false,
+            'login_max_attempts' => 5,
+            // Longer automatic blocks for repeat offenders, and opt-in network
+            // blocks when several addresses in one /24 or /64 are blocked.
+            'escalate_blocks' => false,
+            'subnet_blocks' => false,
             'protect_registration' => true,
             'inject_honeypot' => true,
 
@@ -964,6 +972,15 @@ final class WebDecoy_Plugin
 
         if ($this->options['protect_login']) {
             add_filter('authenticate', [$this, 'check_login'], 30, 3);
+        }
+
+        // Failed-login lockouts. Priority 99, after WordPress has checked the
+        // password: a locked-out address is refused even with the right one,
+        // so guessing cannot continue during the lockout.
+        if (!empty($this->options['login_lockout'])) {
+            add_filter('authenticate', [$this, 'enforce_login_lockout'], 99, 3);
+            add_action('wp_login_failed', [$this, 'record_login_failure'], 10, 2);
+            add_action('wp_login', [$this, 'clear_login_failures'], 10, 1);
         }
 
         // Canary-credential login detection: a login attempt using a fake
@@ -2670,6 +2687,102 @@ final class WebDecoy_Plugin
     }
 
     /**
+     * Refuse a login from an address (or network) that is locked out.
+     *
+     * @param \WP_User|\WP_Error|null $user
+     * @return \WP_User|\WP_Error|null
+     */
+    public function enforce_login_lockout($user, $username = '', $password = '')
+    {
+        $ip = $this->get_client_ip();
+        if ((new WebDecoy_Blocker())->is_allowlisted($ip)) {
+            return $user;
+        }
+        $lock = (new WebDecoy_Lockouts())->login_lock($ip);
+        if (!$lock['locked']) {
+            return $user;
+        }
+        $suppression = $this->suppression_reason();
+        if ($suppression !== '') {
+            $this->record_suppressed_action($suppression, 'Login lockout (' . $lock['scope'] . ')');
+            return $user;
+        }
+        return new \WP_Error(
+            'webdecoy_locked_out',
+            sprintf(
+                /* translators: %s: time until the lockout ends, such as "10 mins" */
+                __('Too many failed login attempts. Try again in %s.', 'webdecoy'),
+                human_time_diff(time(), $lock['until'])
+            )
+        );
+    }
+
+    /**
+     * Count a failed login toward a lockout.
+     *
+     * @param string         $username
+     * @param \WP_Error|null $error
+     */
+    public function record_login_failure($username = '', $error = null): void
+    {
+        // A refusal we issued is not another guess; counting it would extend
+        // the lockout on every retry.
+        if ($error instanceof \WP_Error && in_array($error->get_error_code(), ['webdecoy_locked_out', 'webdecoy_blocked'], true)) {
+            return;
+        }
+        $ip = $this->get_client_ip();
+        if ((new WebDecoy_Blocker())->is_allowlisted($ip)) {
+            return;
+        }
+        $result = (new WebDecoy_Lockouts())->record_login_failure($ip, (int) ($this->options['login_max_attempts'] ?? 5));
+        if ($result['locked']) {
+            $this->log_login_lockout($ip, $result);
+        }
+    }
+
+    /**
+     * A successful login clears the failure count for the address.
+     *
+     * @param string $user_login
+     */
+    public function clear_login_failures($user_login = ''): void
+    {
+        (new WebDecoy_Lockouts())->clear_login_failures($this->get_client_ip());
+    }
+
+    /**
+     * Record a lockout on the Detections page.
+     *
+     * @param array{locked:bool,scope:string,key:string,until:int,offense:int} $lock
+     */
+    private function log_login_lockout(string $ip, array $lock): void
+    {
+        global $wpdb;
+        $minutes = (int) ceil(($lock['until'] - time()) / MINUTE_IN_SECONDS);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Persist a security event in a plugin-owned table; a cached result cannot replace this write.
+        $wpdb->insert($wpdb->prefix . 'webdecoy_detections', [
+            'ip_address' => $ip,
+            // phpcs:ignore WordPressVIPMinimum.Variables.RestrictedVariables.cache_constraints___SERVER__HTTP_USER_AGENT__ -- Sanitized UA is audit context for this security event only.
+            'user_agent' => isset($_SERVER['HTTP_USER_AGENT']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT'])) : '',
+            'score' => 70,
+            'threat_level' => 'HIGH',
+            'source' => 'wordpress_plugin',
+            'flags' => wp_json_encode([
+                'flags' => ['login_lockout'],
+                'metadata' => [
+                    'rule' => 'login_lockout',
+                    'scope' => $lock['scope'],
+                    'network' => $lock['scope'] === 'subnet' ? $lock['key'] : '',
+                    'lockout_minutes' => $minutes,
+                    'repeat' => $lock['offense'],
+                    'reason' => sprintf('Locked out of login for %d minutes after repeated failed logins', $minutes),
+                ],
+            ]),
+            'created_at' => gmdate('Y-m-d H:i:s'),
+        ]);
+    }
+
+    /**
      * Check registration attempt
      *
      * @param string $sanitized_user_login
@@ -2971,6 +3084,10 @@ final class WebDecoy_Plugin
         // Form Protection
         $sanitized['protect_comments'] = !empty($input['protect_comments']);
         $sanitized['protect_login'] = !empty($input['protect_login']);
+        $sanitized['login_lockout'] = !empty($input['login_lockout']);
+        $sanitized['login_max_attempts'] = max(3, min(20, intval($input['login_max_attempts'] ?? 5)));
+        $sanitized['escalate_blocks'] = !empty($input['escalate_blocks']);
+        $sanitized['subnet_blocks'] = !empty($input['subnet_blocks']);
         $sanitized['protect_registration'] = !empty($input['protect_registration']);
         $sanitized['inject_honeypot'] = !empty($input['inject_honeypot']);
 

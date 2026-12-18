@@ -104,6 +104,8 @@ Most attacks on a WordPress site never touch a page. They go straight to xmlrpc.
 * Rate limits, expiring IP or CIDR blocks, and an IP allowlist
 * Early blocking (opt-in): blocked addresses are refused by a small must-use plugin before WordPress, themes and other plugins load, so server load stays flat during an attack. Never applies to wp-admin, logged-in users, allowlisted addresses or payment callbacks
 * Firewall rules: requests hunting for .env files, Git metadata, cloud credentials, wp-config.php backups, database dumps or phpinfo pages, web shells, PHP in the uploads folder, path traversal, and SQL, script or command injection in the query string are refused before any plugin or theme code sees them, and the address is blocked. On by default for new installs; editors and administrators are never checked
+* **Login lockouts**: after 5 failed logins in 15 minutes an address cannot log in for 10 minutes, then an hour, then a day if it keeps trying. Failures spread across one network (/24 or /64) lock out the network, but only when at least three different addresses failed, so one person cannot lock out an office. On by default for new installs
+* **Repeat offenders**: an address blocked again within a week is blocked for longer, up to 30 days, and you can choose to block a whole network once three of its addresses are blocked within a day
 * XML-RPC and REST API lockdown, and country and network (ASN) blocking with optional end dates (see above)
 * Request counts for blocks, throttles, challenges, and withheld enforcement
 * Detection history, blocked IP management, and CSV export
@@ -246,6 +248,9 @@ Yes, under Settings > Tripwires > XML-RPC and REST API. Refusing system.multical
 
 Yes, under Settings > Rules > Block Countries and Networks. Pick a country or enter a network number (ASN, for example AS16509), and block it permanently or until a date. On sites behind Cloudflare, country blocking is free and uses the country Cloudflare attaches to each request, trusted only when the request really comes from Cloudflare. Network blocking, and country blocking on other sites, needs WebDecoy Cloud for the location data.
 
+= Does WebDecoy limit login attempts? =
+Yes. Turn on login lockouts under Settings > Forms (Login). After five failed logins in 15 minutes (you can choose 3 to 20) an address is locked out of logging in for 10 minutes, then an hour, then a day if it keeps trying; the lockouts reset after a quiet day. Attacks spread across many addresses in one network are locked out as a network once at least three different addresses have failed. A locked-out address cannot log in even with the right password, through the login page or XML-RPC. Allowlisted addresses are never locked out, monitor mode only records lockouts, and `wp webdecoy unlock <ip>` lifts one.
+
 = Does WebDecoy include a firewall? =
 Yes. Firewall Rules (Settings > Tripwires) refuse the requests attackers send when they hunt for leaked secrets or a vulnerable script: .env and Git files, cloud credentials, configuration backups, database dumps, phpinfo pages, web shells, path traversal, and SQL, script or command injection in the query string. The patterns come from probe traffic WebDecoy sensors see and match nothing a visitor or search engine asks for. Each group can be switched off, every refusal is listed on the Detections page, and in monitor mode matches are recorded without refusing anything.
 
@@ -314,6 +319,11 @@ The bundled good-bot list (sdk/src/GoodBotList.php) stores a documentation URL f
 8. Dashboard widget: local crawler counts, AI referrals and detection activity (demo data)
 
 == Changelog ==
+
+= Unreleased =
+* New: Login lockouts. Five failed logins in 15 minutes lock an address out of logging in for 10 minutes, then an hour, then a day for an address that keeps trying. Failures from at least three addresses in one network (/24 or /64) lock out the network. Allowlisted addresses are never locked out; `wp webdecoy unlock <ip>` lifts a lockout. On for new installs, off for upgrades until you turn it on under Settings > Forms
+* New: Repeat offenders are blocked for longer: an automatic block within a week of the last one lasts 6 times the block duration, then 24 times, up to 30 days. Blocks you add yourself keep their duration. On for new installs, off for upgrades
+* New: Optional network blocking: when three addresses in one /24 or /64 are blocked within a day, the whole network is blocked. Off by default
 
 = 2.20.0 =
 * New: Firewall rules. Exploit and secret-probe requests (.env, .git, cloud credential files, wp-config.php backups, SQL dumps, phpinfo, web shells, PHP in uploads, path traversal, cloud metadata requests, and SQL, script or command injection in the query string) are refused and the address blocked. On for new installs, off for upgrades until you turn it on under Settings > Tripwires
