@@ -133,7 +133,7 @@ class SignalCollector
         // not arrive via one of them, never trust client-supplied forwarding
         // headers — they are trivially spoofable (an attacker can send any
         // X-Forwarded-For / CF-Connecting-IP). Use the real connecting address.
-        if (empty($this->trustedProxies) || !$this->ipInRanges($remoteAddr, $this->trustedProxies)) {
+        if (empty($this->trustedProxies) || !self::ipInRanges($remoteAddr, $this->trustedProxies)) {
             return $remoteValid;
         }
 
@@ -159,7 +159,7 @@ class SignalCollector
                 if (!filter_var($candidate, FILTER_VALIDATE_IP)) {
                     continue;
                 }
-                if ($this->ipInRanges($candidate, $this->trustedProxies)) {
+                if (self::ipInRanges($candidate, $this->trustedProxies)) {
                     continue; // another trusted hop, keep walking left
                 }
                 return $candidate;
@@ -175,7 +175,7 @@ class SignalCollector
      * @param string   $ip     IP address to test
      * @param string[] $ranges List of plain IPs or CIDR ranges (v4 or v6)
      */
-    private function ipInRanges(string $ip, array $ranges): bool
+    public static function ipInRanges(string $ip, array $ranges): bool
     {
         if ($ip === '' || !filter_var($ip, FILTER_VALIDATE_IP)) {
             return false;
@@ -191,7 +191,7 @@ class SignalCollector
                 }
                 continue;
             }
-            if ($this->cidrMatch($ip, $range)) {
+            if (self::cidrMatch($ip, $range)) {
                 return true;
             }
         }
@@ -201,7 +201,7 @@ class SignalCollector
     /**
      * Match an IP against a CIDR range. Handles both IPv4 and IPv6.
      */
-    private function cidrMatch(string $ip, string $cidr): bool
+    private static function cidrMatch(string $ip, string $cidr): bool
     {
         $parts = explode('/', $cidr, 2);
         if (count($parts) !== 2) {

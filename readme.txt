@@ -92,6 +92,7 @@ Registration spam and comment spam are the same disease: automation pointed at y
 * User-agent and header checks, browser automation signals, and behavior analysis
 * Rate limits, expiring IP or CIDR blocks, and an IP allowlist
 * XML-RPC and REST API lockdown: refuse system.multicall (one request, hundreds of password guesses) or XML-RPC entirely, and limit the REST API to logged-in users with a list of routes that stay public, such as WooCommerce checkout
+* Country and network (ASN) blocking from a picker, each with an optional end date. Countries work free on sites behind Cloudflare; networks, and countries elsewhere, use WebDecoy Cloud
 * Request counts for blocks, throttles, challenges, and withheld enforcement
 * Detection history, blocked IP management, and CSV export
 
