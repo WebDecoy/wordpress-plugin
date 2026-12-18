@@ -4,7 +4,7 @@ Donate link: https://webdecoy.com
 Tags: ai crawlers, block ai bots, gptbot, bot detection, llms.txt
 Requires at least: 6.1
 Tested up to: 7.2
-Stable tag: 2.19.0
+Stable tag: 2.20.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -315,7 +315,7 @@ The bundled good-bot list (sdk/src/GoodBotList.php) stores a documentation URL f
 
 == Changelog ==
 
-= Unreleased =
+= 2.20.0 =
 * New: Firewall rules. Exploit and secret-probe requests (.env, .git, cloud credential files, wp-config.php backups, SQL dumps, phpinfo, web shells, PHP in uploads, path traversal, cloud metadata requests, and SQL, script or command injection in the query string) are refused and the address blocked. On for new installs, off for upgrades until you turn it on under Settings > Tripwires
 * New: The challenge page checks the browser silently first, with nothing to click, and shows a visible check only when that fails, so stricter settings no longer leave real visitors at a dead end. The visible check is FCaptcha when you add a site key and secret, otherwise the built-in checkbox, which also takes over if FCaptcha cannot be reached. Tripwire challenges still always ask for the visible check
 * Fixed: The challenge page's proof-of-work could never be solved: the browser computed the puzzle hash incorrectly, so the server rejected every answer and visitors shown the challenge could not get past it. Fixed, with a test that checks the page's hash against PHP's
