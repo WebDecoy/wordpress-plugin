@@ -41,23 +41,36 @@ class WebDecoy_PoW {
      *     @type string $sig         HMAC signature to prevent tampering.
      * }
      */
-    public function generate_challenge( $ip, $base_difficulty = 4 ) {
+    public function generate_challenge( $ip, $base_difficulty = 4, $silent = false ) {
         $difficulty   = $this->get_difficulty_for_ip( $ip, $base_difficulty );
         $challenge_id = $this->generate_id();
         $prefix       = bin2hex( random_bytes( 8 ) ); // 16 hex chars
         $expires_at   = time() + $this->challenge_expiry;
 
         // Sign the challenge to prevent tampering
-        $sig_data = $challenge_id . '|' . $prefix . '|' . $difficulty . '|' . $expires_at;
+        $sig_data = self::sig_data( $challenge_id, $prefix, $difficulty, $expires_at, (bool) $silent );
         $sig      = $this->sign( $sig_data );
 
-        return array(
+        $challenge = array(
             'challengeId' => $challenge_id,
             'prefix'      => $prefix,
             'difficulty'   => $difficulty,
             'expiresAt'   => $expires_at,
             'sig'         => $sig,
         );
+        if ( $silent ) {
+            // Signed, so a visible challenge cannot be relabelled as silent.
+            $challenge['silent'] = true;
+        }
+        return $challenge;
+    }
+
+    /**
+     * The signed string. A silent challenge carries a suffix, so a visible
+     * challenge's signature is unchanged and stays valid across upgrades.
+     */
+    private static function sig_data( $challenge_id, $prefix, $difficulty, $expires_at, $silent ) {
+        return $challenge_id . '|' . $prefix . '|' . (int) $difficulty . '|' . (int) $expires_at . ( $silent ? '|silent' : '' );
     }
 
     /**
@@ -81,6 +94,9 @@ class WebDecoy_PoW {
      * }
      */
     public function verify_solution( $challenge, $nonce, $hash ) {
+        if ( ! is_array( $challenge ) ) {
+            return array( 'valid' => false, 'reason' => 'Invalid challenge' );
+        }
         // Check expiry
         $expires_at = isset( $challenge['expiresAt'] ) ? (int) $challenge['expiresAt'] : 0;
         if ( time() > $expires_at ) {
@@ -93,7 +109,8 @@ class WebDecoy_PoW {
         $difficulty    = isset( $challenge['difficulty'] ) ? (int) $challenge['difficulty'] : 0;
         $sig          = isset( $challenge['sig'] ) ? $challenge['sig'] : '';
 
-        $sig_data = $challenge_id . '|' . $prefix . '|' . $difficulty . '|' . $expires_at;
+        $silent   = ! empty( $challenge['silent'] );
+        $sig_data = self::sig_data( (string) $challenge_id, (string) $prefix, $difficulty, $expires_at, $silent );
         if ( ! $this->verify_sig( $sig_data, $sig ) ) {
             return array( 'valid' => false, 'reason' => 'Invalid challenge signature' );
         }
@@ -116,7 +133,7 @@ class WebDecoy_PoW {
         // Mark solution as used
         $this->mark_solution_used( $challenge_id );
 
-        return array( 'valid' => true, 'reason' => 'OK' );
+        return array( 'valid' => true, 'reason' => 'OK', 'silent' => $silent );
     }
 
     /**

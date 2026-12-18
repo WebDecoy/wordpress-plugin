@@ -148,3 +148,16 @@ h1 {
 }
 .retry-btn:hover { background: #3a8eef; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Visible step: only one of the checkbox and FCaptcha shows at a time. */
+.challenge-checkbox[hidden],
+.challenge-fcaptcha[hidden] {
+    display: none;
+}
+
+.challenge-fcaptcha {
+    display: flex;
+    justify-content: center;
+    margin: 8px 0 4px;
+    min-height: 65px;
+}
