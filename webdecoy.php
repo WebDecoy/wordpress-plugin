@@ -1382,7 +1382,7 @@ final class WebDecoy_Plugin
         // WordPress loaded; php://input is the fallback.
         $body = isset($GLOBALS['HTTP_RAW_POST_DATA']) && is_string($GLOBALS['HTTP_RAW_POST_DATA'])
             ? $GLOBALS['HTTP_RAW_POST_DATA']
-            // phpcs:ignore WordPressVIPMinimum.Performance.FetchingRemoteData.FileGetContentsUnknown -- Reads this request's own body (php://input), never a remote URL.
+            // phpcs:ignore WordPressVIPMinimum.Performance.FetchingRemoteData.FileGetContentsRemoteFile -- Reads this request's own body (php://input), never a remote URL.
             : (string) file_get_contents('php://input', false, null, 0, 4096);
 
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Jetpack's own request flag, read only to decide whether Jetpack verifies this request.
