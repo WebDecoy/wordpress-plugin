@@ -48,6 +48,22 @@ class WebDecoy_IP_Enrichment
         $this->timeout = (int) apply_filters('webdecoy_enrichment_timeout', 2);
     }
 
+    private static function cache_key(string $ip): string
+    {
+        return 'webdecoy_enrich_' . md5($ip);
+    }
+
+    /**
+     * Enrichment already fetched for this address, without a remote call.
+     *
+     * @return array<string,mixed>|null
+     */
+    public static function cached(string $ip): ?array
+    {
+        $cached = $ip === '' ? false : get_transient(self::cache_key($ip));
+        return is_array($cached) ? $cached : null;
+    }
+
     /**
      * Get enrichment data for an IP. Returns the node-shaped nested array
      * (security/location/network/reputation/categories) or null on any failure.
@@ -75,7 +91,7 @@ class WebDecoy_IP_Enrichment
             }
         }
 
-        $cacheKey = 'webdecoy_enrich_' . md5($ip);
+        $cacheKey = self::cache_key($ip);
         $cached = get_transient($cacheKey);
         if (is_array($cached)) {
             return $cached;

@@ -21,7 +21,7 @@ class WebDecoy_Activator
     /**
      * Database version for migrations
      */
-    private const DB_VERSION = '2.13.0';
+    private const DB_VERSION = '2.21.0';
 
     /**
      * Plugin activation
@@ -186,6 +186,24 @@ class WebDecoy_Activator
             PRIMARY KEY  (day, platform, path_key)
         ) $charset_collate;";
 
+        // Live traffic (2.21.0): the newest requests WebDecoy acted on, capped
+        // at 500 rows and 7 days. Path without query string.
+        $sql_live_traffic = "CREATE TABLE IF NOT EXISTS {$wpdb->prefix}webdecoy_live_traffic (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            created_at DATETIME NOT NULL,
+            ip_address VARCHAR(45) NOT NULL,
+            method VARCHAR(10) NOT NULL DEFAULT '',
+            path VARCHAR(255) NOT NULL DEFAULT '',
+            user_agent VARCHAR(255) NOT NULL DEFAULT '',
+            country CHAR(2) NOT NULL DEFAULT '',
+            asn VARCHAR(16) NOT NULL DEFAULT '',
+            asn_org VARCHAR(100) NOT NULL DEFAULT '',
+            outcome VARCHAR(16) NOT NULL,
+            reason VARCHAR(255) NOT NULL DEFAULT '',
+            PRIMARY KEY  (id),
+            KEY created_at (created_at)
+        ) $charset_collate;";
+
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
         dbDelta($sql_blocked);
@@ -197,6 +215,7 @@ class WebDecoy_Activator
         dbDelta($sql_crawler_visits);
         dbDelta($sql_ai_referral_days);
         dbDelta($sql_request_counts);
+        dbDelta($sql_live_traffic);
         $table = $wpdb->prefix . 'webdecoy_request_counts';
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Lifecycle schema verification or scheduled retention cleanup on plugin-owned tables; requires actual database state.
         $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table;
@@ -347,6 +366,7 @@ class WebDecoy_Activator
             $wpdb->prefix . 'webdecoy_ai_referrals',
             $wpdb->prefix . 'webdecoy_crawler_visits',
             $wpdb->prefix . 'webdecoy_request_counts',
+            $wpdb->prefix . 'webdecoy_live_traffic',
             $wpdb->prefix . 'webdecoy_ai_referral_days',
         ];
 
@@ -418,6 +438,9 @@ add_action('webdecoy_cleanup_expired', function () {
 
     if (class_exists('WebDecoy_Request_Counts')) {
         WebDecoy_Request_Counts::prune();
+        if (class_exists('WebDecoy_Live_Traffic')) {
+            WebDecoy_Live_Traffic::prune();
+        }
     }
 
     // Clean up old checkout attempts (keep 7 days)

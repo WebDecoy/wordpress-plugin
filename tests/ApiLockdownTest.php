@@ -138,7 +138,7 @@ $t('both refusals go through the allowlist and the monitor-mode gate', function 
     $true($rest !== '', 'guard_rest_access exists');
     $true(strpos($rest, 'is_allowlisted(') !== false, 'REST guard checks the allowlist');
     $true(strpos($rest, 'suppression_reason()') !== false, 'REST guard honours monitor mode');
-    $true(strpos($rest, 'suppression_reason()') < strpos($rest, "mark('blocked')"), 'REST guard checks monitor mode before refusing');
+    $true(strpos($rest, 'suppression_reason()') < strpos($rest, "mark('blocked'"), 'REST guard checks monitor mode before refusing');
 
     $xml = lockdown_method_source('apply_xmlrpc_lockdown');
     $true($xml !== '', 'apply_xmlrpc_lockdown exists');

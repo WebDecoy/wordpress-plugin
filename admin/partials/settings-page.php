@@ -1056,6 +1056,20 @@ $wd_entitlements = class_exists('WebDecoy_Cloud_Connect') ? WebDecoy_Cloud_Conne
                     </tr>
                 </table>
 
+                <h3><?php esc_html_e('Live Traffic', 'webdecoy'); ?></h3>
+                <table class="form-table">
+                    <tr>
+                        <th scope="row"><?php esc_html_e('Live traffic', 'webdecoy'); ?></th>
+                        <td>
+                            <label>
+                                <input type="checkbox" name="webdecoy_options[live_traffic]" value="1" <?php checked($options['live_traffic'] ?? true); ?> />
+                                <?php esc_html_e('Keep a live feed of the requests WebDecoy blocks, challenges or throttles (WebDecoy > Live Traffic)', 'webdecoy'); ?>
+                            </label>
+                            <p class="description"><?php esc_html_e('Only requests WebDecoy acted on, or in monitor mode would have, are recorded: never other visitors. The last 500 from the past 7 days are kept, with the page path but never the query string.', 'webdecoy'); ?></p>
+                        </td>
+                    </tr>
+                </table>
+
                 <h3><?php esc_html_e('Security Headers', 'webdecoy'); ?></h3>
                 <p class="description"><?php esc_html_e('Headers that tell browsers to protect your visitors. Each one is skipped if your server or another plugin already sends it. Pages served from a page cache keep the headers they were cached with.', 'webdecoy'); ?></p>
                 <table class="form-table">
