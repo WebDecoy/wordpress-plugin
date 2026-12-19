@@ -4,7 +4,7 @@ Donate link: https://webdecoy.com
 Tags: ai crawlers, block ai bots, gptbot, bot detection, llms.txt
 Requires at least: 6.1
 Tested up to: 7.2
-Stable tag: 2.20.0
+Stable tag: 2.21.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -336,7 +336,7 @@ The bundled good-bot list (sdk/src/GoodBotList.php) stores a documentation URL f
 
 == Changelog ==
 
-= Unreleased =
+= 2.21.0 =
 * New: Live traffic (WebDecoy > Live Traffic). The requests WebDecoy blocks, challenges or throttles, and in monitor mode would have blocked, appear as they happen with address, country, network, page, browser, verdict and reason. Rows are written only for requests WebDecoy acted on, never for other visitors, without query strings, capped at 500 rows and 7 days. On by default; turn it off under Settings > Blocking
 * New: Custom login address (Settings > Forms). The login page moves to an address you choose; wp-login.php and wp-admin show "page not found" to visitors who are not logged in. Login, logout, password reset emails and two-factor login follow; admin-ajax.php and password-protected posts keep working. Off by default, single sites only. `wp webdecoy config set login_slug ""` turns it off
 * New: Security headers (Settings > Blocking): X-Content-Type-Options, Referrer-Policy and X-Frame-Options, plus optional HSTS (HTTPS only, one year) and a starter Content-Security-Policy that does not restrict scripts or styles. Headers already sent by the server or another plugin are left alone; post embeds keep working. The first three are on for new installs; upgrades keep all off until you turn them on

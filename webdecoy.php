@@ -3,7 +3,7 @@
  * Plugin Name: WebDecoy – AI Crawler Analytics, Block AI Bots, Robots.txt & llms.txt
  * Plugin URI: https://webdecoy.com/wordpress
  * Description: See and control AI crawlers and bots in WordPress, with local protection against spam, login abuse, XML-RPC and REST API attacks, exploit and secret-probe requests, unwanted countries and networks, and WooCommerce card testing.
- * Version: 2.20.0
+ * Version: 2.21.0
  * Requires at least: 6.1
  * Requires PHP: 7.4
  * Author: WebDecoy
@@ -41,7 +41,7 @@ if (!function_exists('str_starts_with')) {
 }
 
 // Plugin constants
-define('WEBDECOY_VERSION', '2.20.0');
+define('WEBDECOY_VERSION', '2.21.0');
 define('WEBDECOY_PLUGIN_FILE', __FILE__);
 define('WEBDECOY_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('WEBDECOY_PLUGIN_URL', plugin_dir_url(__FILE__));
