@@ -184,3 +184,18 @@ $t('wiring: off for upgrades, on for new installs, editors exempt, raw URI passe
     $true(strpos($engine, 'TripwireRule') < strpos($engine, 'FirewallRule'), 'tripwires record their own hits first');
     $true(strpos($main, "src/Rules/FirewallRule.php") !== false, 'loaded with the SDK');
 });
+
+echo "\nFirewall: vectors shared with @webdecoy/node exploitPaths()\n";
+
+$t('the path groups agree with the Node SDK on every shared vector', function () use ($same) {
+    $vectors = json_decode((string) file_get_contents(__DIR__ . '/exploit-path-vectors.json'), true);
+    $groups = ['secret_files', 'backups_and_logs', 'exploit_paths'];
+    foreach ($vectors['hits'] as $group => $uris) {
+        foreach ($uris as $uri) {
+            $same($group, fw($uri, $groups), $uri);
+        }
+    }
+    foreach ($vectors['misses'] as $uri) {
+        $same('', fw($uri, $groups), $uri);
+    }
+});
