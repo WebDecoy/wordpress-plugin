@@ -58,6 +58,7 @@ class WebDecoy_CLI_Command
         'robots_disallow_categories' => ['type' => 'categories'],
         'llms_txt_enabled'     => ['type' => 'bool'],
         'llms_txt_summary'     => ['type' => 'text'],
+        'login_slug'           => ['type' => 'slug'],
         'llms_txt_post_types'  => ['type' => 'post_types'],
         'llms_txt_max_items'   => ['type' => 'int', 'min' => 1, 'max' => 200],
         'xmlrpc_mode'          => ['type' => 'enum', 'values' => ['open', 'limit', 'off']],
@@ -445,6 +446,13 @@ class WebDecoy_CLI_Command
                 $requested = array_values(array_filter(array_map('trim', explode(',', $lowered)), 'strlen'));
                 $selected = WebDecoy_Llms_Txt::sanitize_post_types($requested);
                 return count($selected) === count(array_unique($requested)) ? [$key, $selected] : null;
+            case 'slug':
+                // Empty turns the custom login URL off.
+                if (trim($raw) === '') {
+                    return [$key, ''];
+                }
+                $slug = WebDecoy_Login_Url::clean_slug($raw);
+                return $slug === '' ? null : [$key, $slug];
             case 'text':
                 return [$key, WebDecoy_Llms_Txt::truncate(sanitize_text_field($raw), WebDecoy_Llms_Txt::SUMMARY_CHARS)];
             default:

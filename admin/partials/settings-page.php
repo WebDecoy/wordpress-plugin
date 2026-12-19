@@ -1126,6 +1126,19 @@ $wd_entitlements = class_exists('WebDecoy_Cloud_Connect') ? WebDecoy_Cloud_Conne
                         </td>
                     </tr>
                     <tr>
+                        <th scope="row"><label for="webdecoy_login_slug"><?php esc_html_e('Login address', 'webdecoy'); ?></label></th>
+                        <td>
+                            <code><?php echo esc_html(trailingslashit(home_url())); ?></code>
+                            <input type="text" id="webdecoy_login_slug" name="webdecoy_options[login_slug]" value="<?php echo esc_attr((string) ($options['login_slug'] ?? '')); ?>" class="regular-text" style="width:14em" placeholder="<?php esc_attr_e('e.g. team-entrance', 'webdecoy'); ?>" pattern="[a-z0-9][a-z0-9\-]{1,48}[a-z0-9]" <?php disabled(is_multisite()); ?> />
+                            <?php if (($options['login_slug'] ?? '') !== '' && !is_multisite()) : ?>
+                                <p><strong><?php esc_html_e('Your login page is now:', 'webdecoy'); ?></strong> <a href="<?php echo esc_url((new WebDecoy_Login_Url((string) $options['login_slug']))->login_url()); ?>"><?php echo esc_html((new WebDecoy_Login_Url((string) $options['login_slug']))->login_url()); ?></a> <?php esc_html_e('Bookmark it.', 'webdecoy'); ?></p>
+                            <?php endif; ?>
+                            <p class="description"><?php echo is_multisite()
+                                ? esc_html__('Not available on multisite networks.', 'webdecoy')
+                                : esc_html__('Move the login page off wp-login.php, where every password-guessing bot looks. wp-login.php and wp-admin then show "page not found" to anyone not logged in. Leave empty to keep wp-login.php. Lost the address? Deactivate WebDecoy, or run wp webdecoy config set login_slug with an empty value.', 'webdecoy'); ?></p>
+                        </td>
+                    </tr>
+                    <tr>
                         <th scope="row"><?php esc_html_e('Two-factor login', 'webdecoy'); ?></th>
                         <td>
                             <label>
