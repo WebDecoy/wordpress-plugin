@@ -134,9 +134,9 @@ $t('siteverify answers', function () use ($same) {
 
 $t('wiring: score challenges start silent, tripwire challenges never do', function () use ($true) {
     $main = (string) file_get_contents(dirname(__DIR__) . '/webdecoy.php');
-    $true(strpos($main, '$this->serve_challenge_page($ip, true);') !== false, 'score-based challenge is silent');
+    $true(strpos($main, '$this->serve_challenge_page($ip, true, ') !== false, 'score-based challenge is silent');
     $tripwire = substr($main, strpos($main, "if (\$mode === 'challenge') {"), 300);
-    $true(strpos($tripwire, '$this->serve_challenge_page($ip);') !== false, 'tripwire challenge is visible only');
+    $true(strpos($tripwire, '$this->serve_challenge_page($ip, false, ') !== false, 'tripwire challenge is visible only');
     $verify = substr($main, strpos($main, 'public function ajax_pow_verify'), 4000);
     $true(strpos($verify, "if (\$this->visible_fallback() === 'fcaptcha') {") !== false, 'the checkbox cannot be used to skip FCaptcha');
     $true(strpos($verify, 'WebDecoy_Challenge_Fallback::interacted($behavioral)') !== false, 'the checkbox needs interaction');

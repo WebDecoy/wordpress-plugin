@@ -15,12 +15,24 @@ class WebDecoy_Request_Counts
     public const RETENTION_DAYS = 30;
     private const PRIORITIES = ['withheld' => 1, 'challenged' => 2, 'throttled' => 3, 'blocked' => 4];
     private static string $pending = '';
+    private static string $reason = '';
+    /** @var callable(string, string): void|null Called once per counted request with (outcome, reason). */
+    private static $on_flush = null;
     private static bool $registered = false;
     private static bool $flushed = false;
     private static ?int $blog_id = null;
 
-    /** Mark an actual enforcement path; repeated marks still produce one row increment. */
-    public static function mark(string $outcome): void
+    /** Also hand each counted request's outcome and reason to $callback (the live traffic feed). */
+    public static function on_flush(callable $callback): void
+    {
+        self::$on_flush = $callback;
+    }
+
+    /**
+     * Mark an actual enforcement path; repeated marks still produce one row
+     * increment. $reason says why, for the live traffic feed.
+     */
+    public static function mark(string $outcome, string $reason = ''): void
     {
         if (PHP_SAPI === 'cli' || self::$flushed || (defined('WEBDECOY_DISABLE') && WEBDECOY_DISABLE)) {
             return;
@@ -34,6 +46,7 @@ class WebDecoy_Request_Counts
         if ($chosen !== self::$pending) {
             self::$blog_id = get_current_blog_id();
         }
+        self::$reason = self::choose_reason(self::$pending, self::$reason, $outcome, $reason);
         self::$pending = $chosen;
         if (self::$pending !== '' && !self::$registered) {
             self::$registered = true;
@@ -48,6 +61,23 @@ class WebDecoy_Request_Counts
             return $previous;
         }
         return (self::PRIORITIES[$next] > (self::PRIORITIES[$previous] ?? 0)) ? $next : $previous;
+    }
+
+    /**
+     * The reason that goes with the outcome choose() keeps: the reason of a
+     * stronger outcome replaces the old one; for the same outcome the first
+     * reason given stays.
+     */
+    public static function choose_reason(string $previous, string $previous_reason, string $next, string $next_reason): string
+    {
+        $chosen = self::choose($previous, $next);
+        if ($chosen !== $previous) {
+            return $next_reason;
+        }
+        if ($chosen === $next && $previous_reason === '') {
+            return $next_reason;
+        }
+        return $previous_reason;
     }
 
     public static function is_setup_test(string $user_agent): bool
@@ -105,6 +135,9 @@ class WebDecoy_Request_Counts
                 gmdate('Y-m-d H:00:00'),
                 self::$pending
             ));
+            if (self::$on_flush !== null) {
+                (self::$on_flush)(self::$pending, self::$reason);
+            }
         } catch (\Throwable $error) {
             // Observability must never turn a completed denial into an error page.
             unset($error);

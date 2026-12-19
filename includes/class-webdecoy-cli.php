@@ -59,6 +59,7 @@ class WebDecoy_CLI_Command
         'llms_txt_enabled'     => ['type' => 'bool'],
         'llms_txt_summary'     => ['type' => 'text'],
         'login_slug'           => ['type' => 'slug'],
+        'live_traffic'         => ['type' => 'bool'],
         'llms_txt_post_types'  => ['type' => 'post_types'],
         'llms_txt_max_items'   => ['type' => 'int', 'min' => 1, 'max' => 200],
         'xmlrpc_mode'          => ['type' => 'enum', 'values' => ['open', 'limit', 'off']],

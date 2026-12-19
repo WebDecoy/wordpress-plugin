@@ -1254,3 +1254,11 @@
 @media (max-width:782px) {
     .webdecoy-stat-box { box-sizing:border-box; min-width:0; }
 }
+
+/* Live traffic verdicts */
+#webdecoy-live-table td.webdecoy-live-blocked { color: #b32d2e; font-weight: 600; }
+#webdecoy-live-table td.webdecoy-live-challenged { color: #996800; font-weight: 600; }
+#webdecoy-live-table td.webdecoy-live-throttled { color: #996800; }
+#webdecoy-live-table td.webdecoy-live-withheld { color: #50575e; font-style: italic; }
+#webdecoy-live-table td { vertical-align: top; }
+#webdecoy-live-table td.webdecoy-live-when { white-space: nowrap; }

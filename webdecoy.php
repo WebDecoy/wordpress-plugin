@@ -58,6 +58,7 @@ require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-geo-rules.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-two-factor-login.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-security-headers.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-login-url.php';
+require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-live-traffic.php';
 // The early blocking must-use plugin may already have loaded the gate.
 if (!class_exists('WebDecoy_Early_Gate', false)) {
     require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-early-gate.php';
@@ -362,6 +363,8 @@ final class WebDecoy_Plugin
             'two_factor_require_admins' => false,
             // Custom login URL slug; '' keeps wp-login.php.
             'login_slug' => '',
+            // Live traffic feed of requests WebDecoy acted on (never other visitors).
+            'live_traffic' => true,
             // Longer automatic blocks for repeat offenders, and opt-in network
             // blocks when several addresses in one /24 or /64 are blocked.
             'escalate_blocks' => false,
@@ -1013,6 +1016,15 @@ final class WebDecoy_Plugin
             }
         }
 
+        // Live traffic: every request the outcome counters count also gets a
+        // feed row, written in the same flush so the two never disagree.
+        // Registered at plugins_loaded, once load_includes() has loaded
+        // WebDecoy_Request_Counts.
+        if (!empty($this->options['live_traffic'])) {
+            add_action('plugins_loaded', [$this, 'register_live_traffic'], 20);
+            add_action('wp_ajax_webdecoy_live_traffic', [$this, 'ajax_live_traffic']);
+        }
+
         // Custom login URL. Single sites only: on a network every site's
         // login and signup pages would need the same treatment.
         if (($this->options['login_slug'] ?? '') !== '' && !is_multisite()) {
@@ -1406,7 +1418,7 @@ final class WebDecoy_Plugin
         // Crawlers that cannot be verified get no pass here: the User-Agent is
         // the client's to choose.
         if ($blocker->is_blocked($ip) && !$this->enforcement_suppressed() && !$this->is_verified_allowed_crawler()) {
-            $this->block_request(__('Your IP has been blocked.', 'webdecoy'));
+            $this->block_request(__('Your IP has been blocked.', 'webdecoy'), 'On the block list');
             return;
         }
 
@@ -1543,7 +1555,7 @@ final class WebDecoy_Plugin
             return;
         }
 
-        WebDecoy_Request_Counts::mark('blocked');
+        WebDecoy_Request_Counts::mark('blocked', $reason);
         WebDecoy_Api_Lockdown::send_xmlrpc_refusal($decision);
     }
 
@@ -1588,7 +1600,7 @@ final class WebDecoy_Plugin
             return $result;
         }
 
-        WebDecoy_Request_Counts::mark('blocked');
+        WebDecoy_Request_Counts::mark('blocked', 'REST API: anonymous request refused');
         return new \WP_Error(
             'rest_login_required',
             __('The REST API on this site is available to logged-in users only.', 'webdecoy'),
@@ -2039,7 +2051,7 @@ final class WebDecoy_Plugin
      */
     private function record_suppressed_action(string $suppression, string $reason): void
     {
-        WebDecoy_Request_Counts::mark('withheld');
+        WebDecoy_Request_Counts::mark('withheld', $reason);
         $stats = get_option('webdecoy_suppressed_actions', []);
         if (!is_array($stats)) {
             $stats = [];
@@ -2110,7 +2122,7 @@ final class WebDecoy_Plugin
             $retryAfter = isset($meta['retryAfter']) ? max(1, intval($meta['retryAfter'])) : 60;
             nocache_headers();
             status_header(429);
-            WebDecoy_Request_Counts::mark('throttled');
+            WebDecoy_Request_Counts::mark('throttled', 'Throttled: ' . ($result->rule ?? 'rate-limit'));
             header('Retry-After: ' . $retryAfter);
             if (isset($meta['max'])) {
                 header('X-RateLimit-Limit: ' . (int) $meta['max']);
@@ -2162,7 +2174,7 @@ final class WebDecoy_Plugin
                 if ($this->is_challenge_verified($ip)) {
                     return;
                 }
-                $this->serve_challenge_page($ip);
+                $this->serve_challenge_page($ip, false, $result->reason ?? ('Rule: ' . ($result->rule ?? 'rule')));
                 return;
             }
 
@@ -2187,7 +2199,7 @@ final class WebDecoy_Plugin
         $duration = $this->options['block_duration'] > 0 ? $this->options['block_duration'] : null;
         $reason = $result->reason ?? ('Rule enforced: ' . ($result->rule ?? 'rule'));
         $blocker->block($ip, $reason, $duration);
-        $this->block_request($this->options['block_page_message']);
+        $this->block_request($this->options['block_page_message'], $reason);
     }
 
     /**
@@ -2328,13 +2340,13 @@ final class WebDecoy_Plugin
             }
 
             // Serve challenge page: silent check first, visible step on failure.
-            $this->serve_challenge_page($ip, true);
+            $this->serve_challenge_page($ip, true, 'Challenge (score: ' . $result->getScore() . ')');
             return;
         }
 
         // Default action: block
         if ($this->enforce_block($ip, 'Bot detection score: ' . $result->getScore())) {
-            $this->block_request($this->options['block_page_message']);
+            $this->block_request($this->options['block_page_message'], 'Bot detection score: ' . $result->getScore());
         }
     }
 
@@ -2366,9 +2378,9 @@ final class WebDecoy_Plugin
      *
      * @param string $ip
      */
-    private function serve_challenge_page(string $ip, bool $silent = false): void
+    private function serve_challenge_page(string $ip, bool $silent = false, string $reason = 'Challenge'): void
     {
-        WebDecoy_Request_Counts::mark('challenged');
+        WebDecoy_Request_Counts::mark('challenged', $reason);
         nocache_headers();
         status_header(403);
 
@@ -2401,10 +2413,10 @@ final class WebDecoy_Plugin
      *
      * @param string $message
      */
-    private function block_request(string $message): void
+    private function block_request(string $message, string $reason = 'Blocked'): void
     {
         // Includes repeat hits on an already-blocked IP; no detection rescore needed.
-        WebDecoy_Request_Counts::mark('blocked');
+        WebDecoy_Request_Counts::mark('blocked', $reason);
         // Send no-cache headers to prevent caching of block pages
         // This ensures unblocking takes effect immediately
         nocache_headers();
@@ -2619,7 +2631,7 @@ final class WebDecoy_Plugin
             // Reachable at default sensitivity and serves a literal 403 — same gate.
             $suppression = $this->suppression_reason();
             if ($suppression === '') {
-                WebDecoy_Request_Counts::mark('blocked');
+                WebDecoy_Request_Counts::mark('blocked', 'Comment refused (score: ' . $result->getScore() . ')');
                 wp_die(
                     esc_html__('Your comment has been blocked due to suspicious activity.', 'webdecoy'),
                     esc_html__('Comment Blocked', 'webdecoy'),
@@ -2915,7 +2927,7 @@ final class WebDecoy_Plugin
             $ip = $this->get_client_ip();
             // Previously passed no duration at all, which meant a permanent block.
             if ($this->enforce_block($ip, 'Honeypot triggered: ' . $context)) {
-                $this->block_request(__('Suspicious activity detected.', 'webdecoy'));
+                $this->block_request(__('Suspicious activity detected.', 'webdecoy'), 'Honeypot triggered: ' . $context);
             }
         }
     }
@@ -2976,6 +2988,7 @@ final class WebDecoy_Plugin
             'webdecoy-statistics' => [__('AI Traffic & Analytics', 'webdecoy'), 'statistics_page'],
             'webdecoy-detections' => [__('Detections', 'webdecoy'), 'detections_page'],
             'webdecoy-blocked' => [__('Blocked IPs', 'webdecoy'), 'blocked_ips_page'],
+            'webdecoy-live' => [__('Live Traffic', 'webdecoy'), 'live_traffic_page'],
             'webdecoy' => [__('Settings', 'webdecoy'), 'settings_page'],
         ] as $slug => $page) {
             add_submenu_page(
@@ -3155,6 +3168,7 @@ final class WebDecoy_Plugin
             $slug = (string) ($this->options['login_slug'] ?? '');
         }
         $sanitized['login_slug'] = $slug;
+        $sanitized['live_traffic'] = !empty($input['live_traffic']);
         $sanitized['escalate_blocks'] = !empty($input['escalate_blocks']);
         $sanitized['subnet_blocks'] = !empty($input['subnet_blocks']);
         $sanitized['protect_registration'] = !empty($input['protect_registration']);
@@ -3233,6 +3247,68 @@ final class WebDecoy_Plugin
     }
 
     /**
+     * Live traffic page
+     */
+    public function live_traffic_page(): void
+    {
+        include WEBDECOY_PLUGIN_DIR . 'admin/partials/live-traffic-page.php';
+    }
+
+    /** Hand every counted request to the live traffic feed. */
+    public function register_live_traffic(): void
+    {
+        WebDecoy_Request_Counts::on_flush(function (string $outcome, string $reason): void {
+            $this->record_live_traffic($outcome, $reason);
+        });
+    }
+
+    /**
+     * Write the feed row for a request whose outcome was just counted. Uses
+     * only enrichment already at hand: Cloudflare's country, or WebDecoy
+     * Cloud's cached lookup. Never a new remote call for a refused bot.
+     */
+    private function record_live_traffic(string $outcome, string $reason): void
+    {
+        $ip = $this->get_client_ip();
+        $enrichment = WebDecoy_IP_Enrichment::cached($ip) ?? $this->cloudflare_country_enrichment();
+        $server = [];
+        foreach (['REQUEST_URI', 'REQUEST_METHOD', 'HTTP_USER_AGENT'] as $key) {
+            // phpcs:ignore WordPressVIPMinimum.Variables.RestrictedVariables.cache_constraints___SERVER__HTTP_USER_AGENT__ -- Recorded only for requests WebDecoy refused or would have refused; sanitized and clipped in WebDecoy_Live_Traffic::row().
+            $server[$key] = isset($_SERVER[$key]) ? sanitize_text_field(wp_unslash($_SERVER[$key])) : '';
+        }
+        WebDecoy_Live_Traffic::insert(WebDecoy_Live_Traffic::row($ip, $server, $outcome, $reason, $enrichment, time()));
+    }
+
+    /** New live traffic rows for the admin page. */
+    public function ajax_live_traffic(): void
+    {
+        check_ajax_referer('webdecoy_live_traffic', 'nonce');
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(null, 403);
+        }
+        $after = isset($_GET['after']) ? max(0, (int) $_GET['after']) : 0;
+        $outcome = isset($_GET['outcome']) ? sanitize_key(wp_unslash($_GET['outcome'])) : '';
+        $rows = array_map(static function (array $row): array {
+            $country = (string) $row['country'];
+            return [
+                'id' => (int) $row['id'],
+                'time' => strtotime((string) $row['created_at'] . ' UTC'),
+                'ip' => (string) $row['ip_address'],
+                'method' => (string) $row['method'],
+                'path' => (string) $row['path'],
+                'ua' => (string) $row['user_agent'],
+                'country' => $country,
+                'country_name' => $country !== '' ? WebDecoy_Geo_Rules::country_name($country, get_user_locale()) : '',
+                'asn' => (string) $row['asn'],
+                'asn_org' => (string) $row['asn_org'],
+                'outcome' => (string) $row['outcome'],
+                'reason' => (string) $row['reason'],
+            ];
+        }, WebDecoy_Live_Traffic::since($after, $outcome, $after > 0 ? 100 : 50));
+        wp_send_json_success(['rows' => $rows, 'now' => time()]);
+    }
+
+    /**
      * Detections page
      */
     public function detections_page(): void
@@ -3304,6 +3380,31 @@ final class WebDecoy_Plugin
                 'error' => __('An error occurred. Please try again.', 'webdecoy'),
             ],
         ]);
+
+        if ($hook === 'webdecoy_page_webdecoy-live') {
+            wp_enqueue_script('webdecoy-live-traffic', WEBDECOY_PLUGIN_URL . 'admin/js/webdecoy-live-traffic.js', [], WEBDECOY_VERSION, true);
+            wp_localize_script('webdecoy-live-traffic', 'webdecoyLive', [
+                'ajaxUrl' => admin_url('admin-ajax.php'),
+                'nonce' => wp_create_nonce('webdecoy_live_traffic'),
+                'enabled' => !empty($this->options['live_traffic']),
+                'strings' => [
+                    'blocked' => __('Blocked', 'webdecoy'),
+                    'challenged' => __('Challenged', 'webdecoy'),
+                    'throttled' => __('Throttled', 'webdecoy'),
+                    'withheld' => __('Would block (monitor mode)', 'webdecoy'),
+                    'empty' => __('Nothing yet. Requests WebDecoy blocks, challenges or throttles appear here as they happen.', 'webdecoy'),
+                    'error' => __('Could not load new rows. Retrying.', 'webdecoy'),
+                    'pause' => __('Pause', 'webdecoy'),
+                    'resume' => __('Resume', 'webdecoy'),
+                    /* translators: %d: seconds */
+                    'secondsAgo' => __('%ds ago', 'webdecoy'),
+                    /* translators: %d: minutes */
+                    'minutesAgo' => __('%dm ago', 'webdecoy'),
+                    /* translators: %d: hours */
+                    'hoursAgo' => __('%dh ago', 'webdecoy'),
+                ],
+            ]);
+        }
 
         // Load Chart.js and charts script on statistics page
         if ($hook === 'toplevel_page_webdecoy-statistics' || $hook === 'webdecoy_page_webdecoy-statistics') {

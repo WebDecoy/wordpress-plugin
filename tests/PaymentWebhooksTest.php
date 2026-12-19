@@ -92,7 +92,7 @@ $t('the REST lockdown lets a payment webhook through', function () use ($true) {
     $start = strpos($src, 'public function guard_rest_access(');
     $body = substr($src, $start, strpos($src, "\n    /**", $start) - $start);
     $hook = strpos($body, 'WebDecoy_Payment_Webhooks::is_webhook_route(');
-    $true($hook !== false && $hook < strpos($body, "mark('blocked')"), 'checked before refusing');
+    $true($hook !== false && $hook < strpos($body, "mark('blocked'"), 'checked before refusing');
 });
 
 $t('no signature header ever exempts a request', function () use ($true) {
