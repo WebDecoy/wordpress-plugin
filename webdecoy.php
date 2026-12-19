@@ -57,6 +57,7 @@ require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-payment-webhooks.php
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-geo-rules.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-two-factor-login.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-security-headers.php';
+require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-login-url.php';
 // The early blocking must-use plugin may already have loaded the gate.
 if (!class_exists('WebDecoy_Early_Gate', false)) {
     require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-early-gate.php';
@@ -359,6 +360,8 @@ final class WebDecoy_Plugin
             // until a user turns it on, so upgrades get it too.
             'two_factor' => true,
             'two_factor_require_admins' => false,
+            // Custom login URL slug; '' keeps wp-login.php.
+            'login_slug' => '',
             // Longer automatic blocks for repeat offenders, and opt-in network
             // blocks when several addresses in one /24 or /64 are blocked.
             'escalate_blocks' => false,
@@ -1008,6 +1011,12 @@ final class WebDecoy_Plugin
                     WebDecoy_Security_Headers::send($this->options, true);
                 }, 0);
             }
+        }
+
+        // Custom login URL. Single sites only: on a network every site's
+        // login and signup pages would need the same treatment.
+        if (($this->options['login_slug'] ?? '') !== '' && !is_multisite()) {
+            (new WebDecoy_Login_Url((string) $this->options['login_slug']))->register();
         }
 
         // Two-factor login. Runs after the lockout (last authenticate priority): a locked-out
@@ -3130,6 +3139,22 @@ final class WebDecoy_Plugin
         $sanitized['login_max_attempts'] = max(3, min(20, intval($input['login_max_attempts'] ?? 5)));
         $sanitized['two_factor'] = !empty($input['two_factor']);
         $sanitized['two_factor_require_admins'] = !empty($input['two_factor_require_admins']);
+        $raw_slug = isset($input['login_slug']) ? (string) $input['login_slug'] : '';
+        $slug = WebDecoy_Login_Url::clean_slug($raw_slug);
+        if ($slug !== '' && function_exists('get_page_by_path') && get_page_by_path($slug, OBJECT, ['page', 'post']) !== null) {
+            $slug = '';
+            $raw_slug = 'taken';
+        }
+        if (trim($raw_slug) !== '' && $slug === '') {
+            add_settings_error(
+                'webdecoy_options',
+                'login_slug_invalid',
+                __('Login address not changed: use 3 to 50 lowercase letters, digits and dashes, not a common word like login or admin, and not the address of an existing page or post.', 'webdecoy'),
+                'error'
+            );
+            $slug = (string) ($this->options['login_slug'] ?? '');
+        }
+        $sanitized['login_slug'] = $slug;
         $sanitized['escalate_blocks'] = !empty($input['escalate_blocks']);
         $sanitized['subnet_blocks'] = !empty($input['subnet_blocks']);
         $sanitized['protect_registration'] = !empty($input['protect_registration']);

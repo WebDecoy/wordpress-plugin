@@ -38,6 +38,7 @@ Three rapid synthetic failed orders. The fourth checkout attempt refused. Separa
 - **Repeat offenders** -- Longer automatic blocks for addresses blocked again within a week; optional whole-network blocks
 - **Two-factor login** -- Authenticator-app codes plus single-use backup codes, set up from the user's profile with a locally drawn QR code; optional requirement for administrators
 - **Security headers** -- nosniff, Referrer-Policy, clickjacking protection, optional HSTS and a starter CSP; never overrides headers already set, embeds keep working
+- **Custom login address** -- Moves wp-login.php to a chosen address; wp-login.php and wp-admin return 404 to logged-out visitors
 - **Silent challenge with a visible fallback** -- The challenge page clears real browsers with nothing to click and shows a checkbox, or FCaptcha when configured, only when that fails
 - **Dashboard & statistics** -- Detection trends, threat breakdown, and recent activity
 
