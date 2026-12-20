@@ -4,7 +4,7 @@ Donate link: https://webdecoy.com
 Tags: ai crawlers, block ai bots, gptbot, bot detection, llms.txt
 Requires at least: 6.1
 Tested up to: 7.2
-Stable tag: 2.21.0
+Stable tag: 2.21.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -335,6 +335,9 @@ The bundled good-bot list (sdk/src/GoodBotList.php) stores a documentation URL f
 8. Dashboard widget: local crawler counts, AI referrals and detection activity (demo data)
 
 == Changelog ==
+
+= 2.21.1 =
+* Improved: names 7 more bots and crawlers (502 in total), including QueritBot and Querit-SearchBot (Querit), KyprosaBot, ForestEngine and ChattinglyBot.
 
 = 2.21.0 =
 * New: Live traffic (WebDecoy > Live Traffic). The requests WebDecoy blocks, challenges or throttles, and in monitor mode would have blocked, appear as they happen with address, country, network, page, browser, verdict and reason. Rows are written only for requests WebDecoy acted on, never for other visitors, without query strings, capped at 500 rows and 7 days. On by default; turn it off under Settings > Blocking
