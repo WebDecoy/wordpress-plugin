@@ -1,5 +1,8 @@
 *** WebDecoy Bot Detection Changelog ***
 
+= 2.21.1 - 2026-12-20 =
+* Improved: names 7 more bots and crawlers (502 in total), including QueritBot and Querit-SearchBot (Querit), KyprosaBot, ForestEngine and ChattinglyBot.
+
 = 2.21.0 - 2026-12-18 =
 * New: Live traffic (WebDecoy > Live Traffic). The requests WebDecoy blocks, challenges or throttles, and in monitor mode would have blocked, appear as they happen with address, country, network, page, browser, verdict and reason. Rows are written only for requests WebDecoy acted on, never for other visitors, without query strings, capped at 500 rows and 7 days. On by default; turn it off under Settings > Blocking
 * New: Custom login address (Settings > Forms). The login page moves to an address you choose; wp-login.php and wp-admin show "page not found" to visitors who are not logged in. Login, logout, password reset emails and two-factor login follow; admin-ajax.php and password-protected posts keep working. Off by default, single sites only. `wp webdecoy config set login_slug ""` turns it off
