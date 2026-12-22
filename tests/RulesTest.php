@@ -194,6 +194,30 @@ $t('a honeytoken hit produces a DENY + a recorded violation', function () use ($
 
 echo "\nViolationEvent wire format\n";
 
+$t('a tripwire reports the visitor signals it was given, other rules do not', function () use ($eq, $true) {
+    $cs = ['hn' => ['accept', 'user-agent'], 'al' => 'en-US', 'ae' => 'gzip'];
+    $ctx = new RuleContext('9.9.9.9', '/.env', 'GET', 'curl/8', [], 1700000000000, null, $cs);
+    $trap = (new RuleEngine([new TripwireRule(['includeDefaults' => true])]))->evaluate($ctx);
+    $eq($cs, $trap->violations[0]->toApiPayload()['cs']);
+
+    $other = new class implements \WebDecoy\Rules\RuleInterface {
+        public function getName(): string
+        {
+            return 'filter';
+        }
+
+        public function evaluate(RuleContext $context): RuleResult
+        {
+            return new RuleResult(RuleResult::DENY, 'filter', 'x');
+        }
+    };
+    $filter = (new RuleEngine([$other]))->evaluate($ctx);
+    $true(!array_key_exists('cs', $filter->violations[0]->toApiPayload()), 'only traps carry it');
+
+    $source = (string) file_get_contents(dirname(__DIR__) . '/webdecoy.php');
+    $true((bool) preg_match('/new \\\\WebDecoy\\\\Rules\\\\RuleContext\(.*?getClientSignals\(\)\s*\);/s', $source), 'the plugin supplies them');
+});
+
 $t('toApiPayload matches the ingest ViolationEventRequest shape', function () use ($eq, $true) {
     $engine = new RuleEngine([new TripwireRule(['includeDefaults' => true])]);
     $res = $engine->evaluate(ctx_cookie('wd_clearance=ABC') );

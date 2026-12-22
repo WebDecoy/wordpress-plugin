@@ -87,7 +87,8 @@ class RuleEngine
                     $clearance,
                     $result->metadata !== [] ? $result->metadata : null,
                     $isDryRun,
-                    $iso
+                    $iso,
+                    $result->rule === 'tripwire' ? $context->clientSignals : null
                 );
 
                 // First non-ALLOW, non-dry-run result decides the outcome.
