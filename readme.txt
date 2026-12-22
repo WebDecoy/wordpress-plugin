@@ -9,22 +9,35 @@ Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-See which AI crawlers like GPTBot and ClaudeBot visit your site, block AI bots, manage robots.txt and llms.txt, and count AI referrals. Free.
+See which bots visit your site, then trap and block the bad ones. Covers AI crawlers like GPTBot, spam bots and fake checkouts. Free, no account.
 
 == Description ==
 
-**See the AI side of your traffic.** Analytics tools built for people do not show you bots. WebDecoy does: which AI crawlers, AI agents and other bots read your site, whether they are who they say they are, and which AI assistants send people to your pages. Then choose what they may access.
+**See which bots visit your site. Trap and block the bad ones.**
+
+WebDecoy adds a hidden link to your pages. People can't see it, so whatever follows it is a bot. WebDecoy records the visit and, once you turn on blocking, refuses that address.
+
+Nothing is blocked on day one. The plugin starts in monitor mode and shows you what it would have blocked, so you can check before you switch it on.
 
 Everything below works on your own server, free, with no account or API key.
 
-= 1. See every AI crawler and bot =
+= 1. Trap and block bad bots =
+
+* **Hidden link trap**: on by default, with nothing to add to your theme or robots.txt
+* **Bait addresses**: requests for files like /.env and /.git/config, which no real visitor asks for, are caught the same way
+* **You choose the response**: block the address, show a challenge, return a 404, serve fake content or only log it
+* **Blocks that expire**: one hour by default. Choose another length, or make them permanent
+* **Real Googlebot keeps access to your pages**: search engines that publish DNS records are checked by address, not only by name, so a bot pretending to be Googlebot is still blocked
+* **Works with page caching**: the hidden link is saved with your cached pages, and a visit to it still reaches WebDecoy. Blocking covers every request that reaches WordPress. Pages your cache serves by itself are answered before any plugin runs
+
+= 2. See every AI crawler and bot =
 
 * **Dashboard widget**: known bot visits in the last 24 hours, with AI crawlers and agents counted separately and the busiest bots by name
 * **AI Traffic & Analytics page**: crawler timelines, bot-type breakdowns, ranked agents and AI-referral charts, with a 7- or 30-day UTC calendar view. Expand the details to see each bot, its operator and type (AI training crawler, AI search crawler, AI agent, AI assistant, search engine, SEO tool, scraper and more)
 * **Real or fake**: Googlebot, Bingbot, Applebot, DuckDuckBot, Yandex, Baidu and the major social crawlers are checked with reverse and forward DNS. A visitor using one of those names from someone else's address is flagged as an impersonator. Other bots are labelled as identified by name only, so you know how far to trust it.
 * **Named from a shared registry** of more than 490 crawlers, AI agents and bot tools, updated with each plugin release
 
-= 2. See which AI assistants send you visitors =
+= 3. See which AI assistants send you visitors =
 
 When someone clicks a link to your site in ChatGPT, Perplexity, Claude, Gemini, Copilot, Meta AI, DeepSeek, Grok or another AI product, WebDecoy counts the visit.
 
@@ -33,7 +46,7 @@ When someone clicks a link to your site in ChatGPT, Perplexity, Claude, Gemini, 
 
 Only a count per AI product and landing page per day is kept. Nothing about the visitor is stored.
 
-= 3. Automatic robots.txt =
+= 4. Automatic robots.txt =
 
 Choose whole categories of bots to keep out, such as AI training crawlers, SEO tools or commercial scrapers, and WebDecoy adds a rule for every known crawler in them to your robots.txt. One click covers the 32 AI training crawlers we know by name, including GPTBot, ClaudeBot, CCBot and Google-Extended.
 
@@ -44,7 +57,7 @@ Choose whole categories of bots to keep out, such as AI training crawlers, SEO t
 
 robots.txt is a request: well-behaved crawlers follow it, and others ignore it. For those, turn on **Block AI crawlers** to refuse them outright, with search engines unaffected.
 
-= 4. llms.txt generator =
+= 5. llms.txt generator =
 
 Publish an llms.txt file, the short Markdown guide to a site that AI tools read (llmstxt.org), and see which AI crawlers come to read it.
 
@@ -58,7 +71,7 @@ Publish an llms.txt file, the short Markdown guide to a site that AI tools read 
 
 AI crawler fetches of llms.txt are counted on the AI Traffic page along with each crawler's other visits.
 
-= 5. Stop spam, fake signups and checkout bots =
+= 6. Stop spam, fake signups and checkout bots =
 
 The same plugin protects your forms and WooCommerce checkout from automation: invisible honeypot fields and proof-of-work instead of CAPTCHAs, hidden traps that only bots touch, and card-testing protection at checkout. Monitor mode is on by default, so you can see what it would block before it blocks anything.
 
@@ -74,10 +87,6 @@ Card-testing bots run stolen card numbers through your checkout. You pay a gatew
 * Checkout bot signals from the last 24 hours, right on your WordPress dashboard
 
 Suspicious checkouts are refused and recorded, not silently allowed. And by default the whole plugin runs in monitor mode, so you can watch exactly what it would have done before you let it act.
-
-= Detect bots with tripwires and decoys =
-
-WebDecoy records requests to hidden honeypot paths, interactions with decoy links and form fields, and use of a WooCommerce decoy coupon. These signals appear in the local detection log alongside the score and MITRE tactic.
 
 = An invisible reCAPTCHA alternative =
 
