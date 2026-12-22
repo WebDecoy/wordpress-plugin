@@ -44,6 +44,14 @@ class ViolationEvent
      */
     public $clearance;
 
+    /**
+     * The visitor's header names plus Accept-Language and Accept-Encoding,
+     * attached ONLY to tripwire violations. (WebDecoy/app#2354.)
+     *
+     * @var array<string,mixed>|null
+     */
+    public $clientSignals;
+
     /** @var array<string,mixed>|null */
     public $metadata;
 
@@ -55,6 +63,7 @@ class ViolationEvent
 
     /**
      * @param array<string,mixed>|null $metadata
+     * @param array<string,mixed>|null $clientSignals
      */
     public function __construct(
         string $rule,
@@ -67,7 +76,8 @@ class ViolationEvent
         ?string $clearance,
         ?array $metadata,
         bool $dryRun,
-        string $timestamp
+        string $timestamp,
+        ?array $clientSignals = null
     ) {
         $this->rule = $rule;
         $this->action = $action;
@@ -80,12 +90,13 @@ class ViolationEvent
         $this->metadata = $metadata;
         $this->dryRun = $dryRun;
         $this->timestamp = $timestamp;
+        $this->clientSignals = $clientSignals;
     }
 
     /**
      * Serialize to the ingest batch wire format. Field names match the Go
      * struct's JSON tags exactly (rule, action, ip, path, method, userAgent,
-     * reason, clearance, metadata, dryRun, timestamp).
+     * reason, clearance, cs, metadata, dryRun, timestamp).
      *
      * @return array<string,mixed>
      */
@@ -115,6 +126,9 @@ class ViolationEvent
         }
         if ($this->clearance !== null) {
             $payload['clearance'] = $this->clearance;
+        }
+        if ($this->clientSignals !== null) {
+            $payload['cs'] = $this->clientSignals;
         }
         if ($this->metadata !== null) {
             $payload['metadata'] = $this->metadata;

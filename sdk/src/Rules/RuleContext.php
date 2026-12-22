@@ -44,8 +44,18 @@ class RuleContext
     public $enrichment;
 
     /**
+     * SignalCollector::getClientSignals() for this request, or null. Reported
+     * with a tripwire hit so it joins the same actor as the visitor's other
+     * detections.
+     *
+     * @var array<string,mixed>|null
+     */
+    public $clientSignals;
+
+    /**
      * @param array<string,string>      $headers
      * @param array<string,mixed>|null  $enrichment
+     * @param array<string,mixed>|null  $clientSignals
      */
     public function __construct(
         string $ip,
@@ -54,7 +64,8 @@ class RuleContext
         string $userAgent = '',
         array $headers = [],
         ?int $timestamp = null,
-        ?array $enrichment = null
+        ?array $enrichment = null,
+        ?array $clientSignals = null
     ) {
         $this->ip = $ip;
         $this->path = $path;
@@ -68,6 +79,7 @@ class RuleContext
         $this->headers = $normalized;
         $this->timestamp = $timestamp ?? (int) round(microtime(true) * 1000);
         $this->enrichment = $enrichment;
+        $this->clientSignals = $clientSignals;
     }
 
     /**

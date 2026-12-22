@@ -1927,7 +1927,8 @@ final class WebDecoy_Plugin
             $userAgent,
             $headers,
             null,
-            $enrichment
+            $enrichment,
+            (new \WebDecoy\SignalCollector())->getClientSignals()
         );
     }
 
