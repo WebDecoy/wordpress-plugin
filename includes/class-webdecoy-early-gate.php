@@ -38,6 +38,13 @@ final class WebDecoy_Early_Gate
     public const DIR_NAME = 'webdecoy-early';
     public const RULES_FILE = 'rules.php';
 
+    /**
+     * Reference IDs of the blocks in the rules file, signed the same way. A
+     * separate file, read only when a request is refused, so requests that
+     * are not blocked never pay for it.
+     */
+    public const REFS_FILE = 'refs.php';
+
     /** Outcome of the last run() in this request, for diagnostics and refresh. */
     public static string $last = '';
 
@@ -50,6 +57,11 @@ final class WebDecoy_Early_Gate
     public static function rules_path(): string
     {
         return self::dir() . '/' . self::RULES_FILE;
+    }
+
+    public static function refs_path(): string
+    {
+        return self::dir() . '/' . self::REFS_FILE;
     }
 
     /**
@@ -114,6 +126,66 @@ final class WebDecoy_Early_Gate
     }
 
     /**
+     * Reference IDs from the refs file, or [] when it is unsigned, signed with
+     * another key, malformed, or was not written with these rules (its
+     * generated time differs), so an ID never comes from another list.
+     *
+     * @return array<string,string> block address or range => Reference ID
+     */
+    public static function decode_refs(string $raw, string $key, int $generated): array
+    {
+        if ($key === '' || strpos($raw, self::FILE_HEADER) !== 0) {
+            return [];
+        }
+        $body = substr($raw, strlen(self::FILE_HEADER));
+        if (strpos($body, "\n") !== 64) {
+            return [];
+        }
+        $json = substr($body, 65);
+        if (!hash_equals(hash_hmac('sha256', $json, $key), substr($body, 0, 64))) {
+            return [];
+        }
+        $data = json_decode($json, true);
+        if (!is_array($data) || ($data['format'] ?? null) !== self::FORMAT || (int) ($data['generated'] ?? 0) !== $generated || !is_array($data['refs'] ?? null)) {
+            return [];
+        }
+        return $data['refs'];
+    }
+
+    /**
+     * The Reference ID to show a refused address: that of its own block, else
+     * of the first unexpired range that contains it, else ''. Only a value of
+     * the exact Reference ID form (16 hex digits) is ever returned.
+     *
+     * @param array<string,mixed> $rules Decoded rules
+     * @param array<string,mixed> $refs  Decoded Reference IDs
+     */
+    public static function reference_for(string $ip, array $rules, array $refs, int $now): string
+    {
+        $key = strtolower($ip);
+        $found = '';
+        if (array_key_exists($key, $rules['exact'])) {
+            $expires = (int) $rules['exact'][$key];
+            if ($expires === 0 || $expires > $now) {
+                $found = $refs[$key] ?? '';
+            }
+        }
+        if ($found === '') {
+            foreach ($rules['cidrs'] as $entry) {
+                if (!is_array($entry) || count($entry) !== 2) {
+                    continue;
+                }
+                $expires = (int) $entry[1];
+                if (($expires === 0 || $expires > $now) && self::in_ranges($ip, [(string) $entry[0]])) {
+                    $found = $refs[strtolower((string) $entry[0])] ?? '';
+                    break;
+                }
+            }
+        }
+        return is_string($found) && preg_match('/^[0-9A-F]{16}$/', $found) === 1 ? $found : '';
+    }
+
+    /**
      * Entry point for the must-use plugin. Never throws: any failure lets
      * WordPress load normally.
      */
@@ -133,7 +205,7 @@ final class WebDecoy_Early_Gate
             }
             self::$last = self::decide($_SERVER, $_COOKIE, $_GET, $rules, time());
             if (self::$last === 'refuse') {
-                self::refuse();
+                self::refuse(self::refused_reference($rules));
             }
         } catch (\Throwable $e) {
             self::$last = 'error';
@@ -328,8 +400,39 @@ final class WebDecoy_Early_Gate
         return true;
     }
 
+    /**
+     * The saved Reference ID for this refused request, or '' when there is
+     * none or the refs file cannot be trusted. Runs only after the decision
+     * to refuse, so it costs nothing on any other request.
+     */
+    private static function refused_reference(array $rules): string
+    {
+        try {
+            $path = self::refs_path();
+            $raw = is_readable($path) ? @file_get_contents($path) : false;
+            if (!is_string($raw)) {
+                return '';
+            }
+            $refs = self::decode_refs($raw, self::signing_key(), (int) $rules['generated']);
+            return $refs === [] ? '' : self::reference_for(self::client_ip($_SERVER, $rules['proxies']), $rules, $refs, time());
+        } catch (\Throwable $e) {
+            return '';
+        }
+    }
+
+    /** The refusal page. Pure, so it is tested directly. */
+    public static function refusal_html(string $reference_id): string
+    {
+        $reference = '';
+        if (preg_match('/^[0-9A-F]{16}$/', $reference_id) === 1) {
+            $reference = '<p>Reference ID: <code>' . htmlspecialchars($reference_id, ENT_QUOTES, 'UTF-8') . '</code></p>';
+        }
+        return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Access denied</title></head>'
+            . '<body><h1>Access denied</h1><p>Your IP address has been blocked.</p>' . $reference . '</body></html>';
+    }
+
     /** Send the refusal and stop. */
-    private static function refuse(): void
+    private static function refuse(string $reference_id = ''): void
     {
         self::count_hit(time());
         if (!headers_sent()) {
@@ -340,8 +443,7 @@ final class WebDecoy_Early_Gate
             header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
             header('X-Robots-Tag: noindex');
         }
-        echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Access denied</title></head>'
-            . '<body><h1>Access denied</h1><p>Your IP address has been blocked.</p></body></html>';
+        echo self::refusal_html($reference_id);
         exit;
     }
 

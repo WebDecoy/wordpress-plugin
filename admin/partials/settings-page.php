@@ -1054,6 +1054,36 @@ $wd_entitlements = class_exists('WebDecoy_Cloud_Connect') ? WebDecoy_Cloud_Conne
                                       rows="3" class="large-text"><?php echo esc_textarea($options['block_page_message'] ?? __('Access to this site has been restricted.', 'webdecoy')); ?></textarea>
                         </td>
                     </tr>
+                    <tr>
+                        <th scope="row">
+                            <label for="webdecoy_contact_email"><?php esc_html_e('Contact Link', 'webdecoy'); ?></label>
+                        </th>
+                        <td>
+                            <label>
+                                <input type="checkbox" name="webdecoy_options[show_contact_on_block]" value="1"
+                                       <?php checked(!empty($options['show_contact_on_block'])); ?> />
+                                <?php esc_html_e('Show a contact link on the block page', 'webdecoy'); ?>
+                            </label>
+                            <p>
+                                <input type="email" id="webdecoy_contact_email" name="webdecoy_options[contact_email]"
+                                       value="<?php echo esc_attr($options['contact_email'] ?? ''); ?>"
+                                       class="regular-text" autocomplete="off"
+                                       placeholder="<?php esc_attr_e('blocked@example.com', 'webdecoy'); ?>" />
+                            </p>
+                            <p class="description"><?php esc_html_e('Someone blocked by mistake can email this address. The email subject includes the Reference ID from their block page, which you can look up under WebDecoy > Blocked IPs. With no valid address, no link is shown. Your WordPress admin email is never used.', 'webdecoy'); ?></p>
+                            <p class="description"><strong><?php esc_html_e('Warning:', 'webdecoy'); ?></strong> <?php esc_html_e('Everyone who is blocked can see this address, including bots, which may collect it and send spam. Use an address set aside for this.', 'webdecoy'); ?></p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php esc_html_e('Preview', 'webdecoy'); ?></th>
+                        <td>
+                            <a href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=webdecoy_block_page_preview'), 'webdecoy_block_page_preview')); ?>"
+                               class="button" target="_blank" rel="noopener noreferrer">
+                                <?php esc_html_e('Preview the block page', 'webdecoy'); ?>
+                            </a>
+                            <p class="description"><?php esc_html_e('Opens the block page as blocked visitors see it, with an example Reference ID. It shows your saved settings, so save your changes first.', 'webdecoy'); ?></p>
+                        </td>
+                    </tr>
                 </table>
 
                 <h3><?php esc_html_e('Live Traffic', 'webdecoy'); ?></h3>

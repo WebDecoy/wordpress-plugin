@@ -21,7 +21,7 @@ class WebDecoy_Activator
     /**
      * Database version for migrations
      */
-    private const DB_VERSION = '2.21.0';
+    private const DB_VERSION = '2.21.3';
 
     /**
      * Plugin activation
@@ -81,9 +81,11 @@ class WebDecoy_Activator
             blocked_at DATETIME NOT NULL,
             expires_at DATETIME DEFAULT NULL,
             created_by VARCHAR(100) DEFAULT 'system',
+            reference_id VARCHAR(20) DEFAULT NULL,
             PRIMARY KEY (id),
             UNIQUE KEY ip_address (ip_address),
-            KEY expires_at (expires_at)
+            KEY expires_at (expires_at),
+            KEY reference_id (reference_id)
         ) $charset_collate;";
 
         // Local detections table (cache)
@@ -216,13 +218,19 @@ class WebDecoy_Activator
         dbDelta($sql_ai_referral_days);
         dbDelta($sql_request_counts);
         dbDelta($sql_live_traffic);
+        // 2.21.3: Reference IDs on blocks. CREATE TABLE IF NOT EXISTS leaves an
+        // existing table as it is, so the column is added to it explicitly.
+        require_once __DIR__ . '/class-webdecoy-block-reference.php';
+        $reference_ready = WebDecoy_Block_Reference::install_column($wpdb);
         $table = $wpdb->prefix . 'webdecoy_request_counts';
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Lifecycle schema verification or scheduled retention cleanup on plugin-owned tables; requires actual database state.
         $exists = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table;
         if ($exists) {
             add_option('webdecoy_request_counts_started_at', time(), '', false);
         }
-        return $exists;
+        // Until the column exists the version stays behind, so the next admin
+        // request retries and blocks are written without Reference IDs.
+        return $exists && $reference_ready;
     }
 
     /**

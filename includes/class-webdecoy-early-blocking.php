@@ -17,6 +17,8 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+require_once __DIR__ . '/class-webdecoy-block-reference.php';
+
 final class WebDecoy_Early_Blocking
 {
     public const OPTION_KEY = 'early_blocking';
@@ -166,15 +168,42 @@ final class WebDecoy_Early_Blocking
             return;
         }
 
-        $rules = self::build_rules(self::active_blocks(), $options, self::context($plugin), time());
+        $blocks = self::active_blocks();
+        $rules = self::build_rules($blocks, $options, self::context($plugin), time());
         if ($rules === null) {
             self::delete_file(WebDecoy_Early_Gate::rules_path());
+            self::delete_file(WebDecoy_Early_Gate::refs_path());
             return;
         }
         if (!self::write_rules($rules)) {
             // A rules file we could not update may be missing a removed block.
             self::delete_file(WebDecoy_Early_Gate::rules_path());
+            self::delete_file(WebDecoy_Early_Gate::refs_path());
+            return;
         }
+        // Written after the rules: until it is, its generated time does not
+        // match and the gate shows no Reference ID rather than a wrong one.
+        $refs = self::encode_refs($blocks, (int) $rules['generated']);
+        if (!self::atomic_write(WebDecoy_Early_Gate::refs_path(), $refs)) {
+            self::delete_file(WebDecoy_Early_Gate::refs_path());
+        }
+    }
+
+    /**
+     * The signed Reference ID file for rules generated at $generated.
+     *
+     * @param array<int,array<string,mixed>> $blocks Active block rows
+     */
+    public static function encode_refs(array $blocks, int $generated): string
+    {
+        return WebDecoy_Early_Gate::encode(
+            [
+                'format' => WebDecoy_Early_Gate::FORMAT,
+                'generated' => $generated,
+                'refs' => (object) WebDecoy_Block_Reference::refs_from_blocks($blocks),
+            ],
+            WebDecoy_Early_Gate::signing_key()
+        );
     }
 
     /** Called on requests WordPress handles: refresh a missing, invalid or ageing file. */
@@ -293,15 +322,17 @@ final class WebDecoy_Early_Blocking
         }
     }
 
-    /** @return array<int,array{ip_address:string,expires_at:?string}> */
+    /** @return array<int,array{ip_address:string,expires_at:?string,reference_id?:?string}> */
     private static function active_blocks(): array
     {
         global $wpdb;
         $table = esc_sql($wpdb->prefix . 'webdecoy_blocked_ips');
+        // Before the upgrade adds the column, select without it.
+        $columns = WebDecoy_Block_Reference::available() ? 'ip_address, expires_at, reference_id' : 'ip_address, expires_at';
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Snapshot of the plugin-owned block table for the early-blocking rules file; runs only when blocks or settings change.
         $rows = $wpdb->get_results($wpdb->prepare(
-            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Identifier derives only from the trusted WordPress table prefix; values remain prepared.
-            "SELECT ip_address, expires_at FROM {$table} WHERE expires_at IS NULL OR expires_at > %s LIMIT %d",
+            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Identifier derives only from the trusted WordPress table prefix and a fixed column list; values remain prepared.
+            "SELECT {$columns} FROM {$table} WHERE expires_at IS NULL OR expires_at > %s LIMIT %d",
             gmdate('Y-m-d H:i:s'),
             self::MAX_BLOCKS + 1
         ), ARRAY_A);

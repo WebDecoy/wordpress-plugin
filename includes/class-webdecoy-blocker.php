@@ -18,6 +18,7 @@ if (!defined('ABSPATH')) {
 }
 
 require_once __DIR__ . '/class-webdecoy-lockouts.php';
+require_once __DIR__ . '/class-webdecoy-block-reference.php';
 
 /**
  * WebDecoy Blocker Class
@@ -100,38 +101,43 @@ class WebDecoy_Blocker
             $expires_at = gmdate('Y-m-d H:i:s', strtotime("+{$duration_hours} hours"));
         }
 
+        // Reference IDs are written only once the upgrade has added the column.
+        $with_reference = WebDecoy_Block_Reference::available();
+
         // Check if already blocked
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Read-before-upsert needs current plugin block row; successful mutation invalidates the IP decision cache.
-        $existing = $wpdb->get_var($wpdb->prepare(
-            "SELECT id FROM {$table} WHERE ip_address = %s",
+        $existing = $wpdb->get_row($wpdb->prepare(
+            "SELECT * FROM {$table} WHERE ip_address = %s",
             $ip
-        ));
+        ), ARRAY_A);
 
         if ($existing) {
             // Update existing block
+            $fields = [
+                'reason' => $reason,
+                'blocked_at' => gmdate('Y-m-d H:i:s'),
+                'expires_at' => $expires_at,
+            ];
+            // Keep the Reference ID a visitor may already have been shown.
+            if ($with_reference && !WebDecoy_Block_Reference::is_valid($existing[WebDecoy_Block_Reference::COLUMN] ?? '')) {
+                $fields[WebDecoy_Block_Reference::COLUMN] = WebDecoy_Block_Reference::generate();
+            }
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Persist a security event or state mutation in a plugin-owned table; a cached result cannot replace this write.
-            $result = $wpdb->update(
-                $table,
-                [
-                    'reason' => $reason,
-                    'blocked_at' => gmdate('Y-m-d H:i:s'),
-                    'expires_at' => $expires_at,
-                ],
-                ['ip_address' => $ip]
-            );
+            $result = $wpdb->update($table, $fields, ['ip_address' => $ip]);
         } else {
             // Insert new block
+            $fields = [
+                'ip_address' => $ip,
+                'reason' => $reason,
+                'blocked_at' => gmdate('Y-m-d H:i:s'),
+                'expires_at' => $expires_at,
+                'created_by' => is_user_logged_in() ? wp_get_current_user()->user_login : 'system',
+            ];
+            if ($with_reference) {
+                $fields[WebDecoy_Block_Reference::COLUMN] = WebDecoy_Block_Reference::generate();
+            }
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Persist a security event or state mutation in a plugin-owned table; a cached result cannot replace this write.
-            $result = $wpdb->insert(
-                $table,
-                [
-                    'ip_address' => $ip,
-                    'reason' => $reason,
-                    'blocked_at' => gmdate('Y-m-d H:i:s'),
-                    'expires_at' => $expires_at,
-                    'created_by' => is_user_logged_in() ? wp_get_current_user()->user_login : 'system',
-                ]
-            );
+            $result = $wpdb->insert($table, $fields);
         }
 
         // Clear cache
@@ -533,6 +539,69 @@ class WebDecoy_Blocker
         ), ARRAY_A);
 
         return $result ?: null;
+    }
+
+    /**
+     * The active block covering an address: its own row first, then a range
+     * that contains it. Used for the block page, so it runs only on requests
+     * that are already being refused.
+     *
+     * @return array|null Block row, or null when no active block covers it
+     */
+    public function find_block(string $ip): ?array
+    {
+        if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+            return null;
+        }
+        $exact = $this->get_block_info($ip);
+        if ($exact !== null) {
+            return $exact;
+        }
+
+        global $wpdb;
+        $table = esc_sql($wpdb->prefix . 'webdecoy_blocked_ips');
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Live range lookup for the no-cache block response of an already refused request.
+        $ranges = $wpdb->get_results($wpdb->prepare(
+            "SELECT * FROM {$table} WHERE ip_address LIKE '%%/%%' AND (expires_at IS NULL OR expires_at > %s)",
+            gmdate('Y-m-d H:i:s')
+        ), ARRAY_A);
+        foreach ((array) $ranges as $row) {
+            if (is_array($row) && $this->ip_in_range($ip, (string) ($row['ip_address'] ?? ''))) {
+                return $row;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The Reference ID of the active block covering an address, or '' when
+     * there is none (no block, or a block saved before Reference IDs existed).
+     */
+    public function reference_for(string $ip): string
+    {
+        $row = $this->find_block($ip);
+        $ref = $row[WebDecoy_Block_Reference::COLUMN] ?? '';
+        return WebDecoy_Block_Reference::is_valid($ref) ? $ref : '';
+    }
+
+    /**
+     * The block row with this Reference ID, expired or not, or null.
+     *
+     * @param string $reference_id Already normalized by WebDecoy_Block_Reference::normalize_search()
+     */
+    public function find_by_reference(string $reference_id): ?array
+    {
+        if (!WebDecoy_Block_Reference::is_valid($reference_id) || !WebDecoy_Block_Reference::available()) {
+            return null;
+        }
+        global $wpdb;
+        $table = esc_sql($wpdb->prefix . 'webdecoy_blocked_ips');
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Admin lookup of one block by its Reference ID; must read the live row.
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT * FROM {$table} WHERE reference_id = %s LIMIT 1",
+            $reference_id
+        ), ARRAY_A);
+        return is_array($row) ? $row : null;
     }
 
     /** The block table changed: rebuild the early blocking rules at the end of the request. */

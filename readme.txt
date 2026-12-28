@@ -299,6 +299,14 @@ Without an API key, the plugin makes **zero external connections**: visitors' br
 
 When a suspicious visitor is detected and your block action is set to "Challenge", they see a checkbox widget. Clicking it starts a SHA-256 puzzle that solves in the background (typically under 1 second for humans). Bots and automation tools take much longer or fail entirely. No external CAPTCHA service is involved.
 
+= What is the Reference ID on the block page? =
+
+Each block gets a random Reference ID when it is made, saved with the block and shown on the block page (and on the short page early blocking shows). A visitor who writes to you can quote it. Enter it under WebDecoy > Blocked IPs > Find a Reference ID to see the address, when it was blocked, when the block ends and why. Blocks made before Reference IDs were added have none, so their block page shows none. Once a block expires and is cleaned up, its Reference ID no longer finds anything.
+
+= How can someone blocked by mistake contact me? =
+
+Under Settings > Blocking, turn on "Show a contact link on the block page" and enter an email address, then save. The block page then shows a Contact Support link to that address, with the visitor's Reference ID in the email subject. It is off by default, and with no valid address no link is shown; your WordPress admin email is never used. Everyone who is blocked can see the address, bots included, so use one set aside for this. "Preview the block page" on the same tab shows the page as blocked visitors see it.
+
 == External Services ==
 
 This plugin can optionally connect to the following external services when you connect a WebDecoy Cloud account, either with the one-click Connect button or by entering an API key manually:
