@@ -40,7 +40,8 @@ function wd_reset(array $options = [], bool $column = true, string $db_version =
             'webdecoy_options' => $options,
             'webdecoy_db_version' => $db_version,
             'admin_email' => 'owner-admin@example.com',
-            'blogname' => 'Example "Shop" & Co',
+            // As WordPress stores it: escaped when saved.
+            'blogname' => 'Example &quot;Shop&quot; &amp; Co',
             'date_format' => 'Y-m-d',
             'time_format' => 'H:i',
         ],
@@ -88,6 +89,7 @@ function status_header($code) {}
 function language_attributes() { echo 'lang="en-US"'; }
 function bloginfo($show) { echo esc_html(get_bloginfo($show)); }
 function get_bloginfo($show = '') { return $show === 'name' ? get_option('blogname', '') : ($show === 'charset' ? 'UTF-8' : ''); }
+function wp_specialchars_decode($v, $quote = ENT_NOQUOTES) { return htmlspecialchars_decode((string) $v, $quote); }
 function wp_register_style(...$args) { return true; }
 function wp_print_styles(...$args) { return []; }
 function date_i18n($format, $ts = false) { return gmdate($format, (int) $ts); }

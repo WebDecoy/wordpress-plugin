@@ -34,7 +34,7 @@ $wd_reference_id = WebDecoy_Block_Reference::is_valid($reference_id ?? '') ? $re
 // Only the address the owner entered for this link, never the admin email.
 $contact_email = WebDecoy_Block_Reference::contact_email($options);
 $wd_contact_href = $contact_email !== ''
-    ? WebDecoy_Block_Reference::mailto($contact_email, $wd_reference_id, (string) get_bloginfo('name'))
+    ? WebDecoy_Block_Reference::mailto($contact_email, $wd_reference_id, wp_specialchars_decode((string) get_bloginfo('name'), ENT_QUOTES))
     : '';
 
 // Get block reason if available
