@@ -30,7 +30,7 @@ $custom_message = $options['block_page_message'] ?? ($options['block_message'] ?
 // The Reference ID saved with this block, set by block_request(). None for a
 // block saved before Reference IDs existed: show nothing rather than an ID
 // that leads nowhere.
-$wd_reference_id = WebDecoy_Block_Reference::is_valid($reference_id ?? '') ? $reference_id : '';
+$wd_reference_id = isset($reference_id) && WebDecoy_Block_Reference::is_valid($reference_id) ? $reference_id : '';
 // Only the address the owner entered for this link, never the admin email.
 $contact_email = WebDecoy_Block_Reference::contact_email($options);
 $wd_contact_href = $contact_email !== ''
