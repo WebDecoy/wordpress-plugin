@@ -1070,7 +1070,7 @@ $wd_entitlements = class_exists('WebDecoy_Cloud_Connect') ? WebDecoy_Cloud_Conne
                                        class="regular-text" autocomplete="off"
                                        placeholder="<?php esc_attr_e('blocked@example.com', 'webdecoy'); ?>" />
                             </p>
-                            <p class="description"><?php esc_html_e('Someone blocked by mistake can email this address. The email subject includes the Reference ID from their block page, which you can look up under WebDecoy > Blocked IPs. With no valid address, no link is shown. Your WordPress admin email is never used.', 'webdecoy'); ?></p>
+                            <p class="description"><?php esc_html_e('Someone blocked by mistake can email this address. The email subject includes the Reference ID from their block page, which you can look up under WebDecoy > Blocked IPs. With no valid address, no link is shown. Your WordPress admin email is never used. The link is only on the custom block page: the short page Early Blocking shows has the Reference ID but no link.', 'webdecoy'); ?></p>
                             <p class="description"><strong><?php esc_html_e('Warning:', 'webdecoy'); ?></strong> <?php esc_html_e('Everyone who is blocked can see this address, including bots, which may collect it and send spam. Use an address set aside for this.', 'webdecoy'); ?></p>
                         </td>
                     </tr>

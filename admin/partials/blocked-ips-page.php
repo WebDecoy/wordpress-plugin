@@ -207,7 +207,7 @@ $stats = $blocker->get_stats();
                     <td><?php echo esc_html($block['reason'] ?: '-'); ?></td>
                     <td>
                         <?php if (WebDecoy_Block_Reference::is_valid($block['reference_id'] ?? '')) : ?>
-                            <code><?php echo esc_html($block['reference_id']); ?></code>
+                            <code style="white-space: nowrap;"><?php echo esc_html($block['reference_id']); ?></code>
                         <?php else : ?>
                             -
                         <?php endif; ?>

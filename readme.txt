@@ -305,7 +305,7 @@ Each block gets a random Reference ID when it is made, saved with the block and 
 
 = How can someone blocked by mistake contact me? =
 
-Under Settings > Blocking, turn on "Show a contact link on the block page" and enter an email address, then save. The block page then shows a Contact Support link to that address, with the visitor's Reference ID in the email subject. It is off by default, and with no valid address no link is shown; your WordPress admin email is never used. Everyone who is blocked can see the address, bots included, so use one set aside for this. "Preview the block page" on the same tab shows the page as blocked visitors see it.
+Under Settings > Blocking, turn on "Show a contact link on the block page" and enter an email address, then save. The block page then shows a Contact Support link to that address, with the visitor's Reference ID in the email subject. It is off by default, and with no valid address no link is shown; your WordPress admin email is never used. Everyone who is blocked can see the address, bots included, so use one set aside for this. The link is only on the custom block page; the short page Early Blocking shows has the Reference ID but no link. "Preview the block page" on the same tab shows the page as blocked visitors see it.
 
 == External Services ==
 
