@@ -59,6 +59,7 @@ require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-two-factor-login.php
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-security-headers.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-login-url.php';
 require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-live-traffic.php';
+require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-block-reference.php';
 // The early blocking must-use plugin may already have loaded the gate.
 if (!class_exists('WebDecoy_Early_Gate', false)) {
     require_once WEBDECOY_PLUGIN_DIR . 'includes/class-webdecoy-early-gate.php';
@@ -292,6 +293,10 @@ final class WebDecoy_Plugin
             'block_duration' => 1,
             'show_block_page' => true,
             'block_page_message' => 'Access to this site has been restricted.',
+            // Contact link on the block page. Off, with no address: blocked
+            // visitors include bots, so the owner chooses what to publish.
+            'show_contact_on_block' => false,
+            'contact_email' => '',
 
             // Rate Limiting
             'rate_limit_enabled' => true,
@@ -1077,6 +1082,7 @@ final class WebDecoy_Plugin
         add_action('wp_ajax_webdecoy_block_ip', [$this, 'ajax_block_ip']);
         add_action('wp_ajax_webdecoy_unblock_ip', [$this, 'ajax_unblock_ip']);
         add_action('wp_ajax_webdecoy_bulk_block', [$this, 'ajax_bulk_block']);
+        add_action('admin_post_webdecoy_block_page_preview', [$this, 'preview_block_page']);
 
         // AJAX handlers for client-side scanner (both logged-in and guests)
         add_action('wp_ajax_webdecoy_client_detection', [$this, 'ajax_client_detection']);
@@ -2425,13 +2431,21 @@ final class WebDecoy_Plugin
         header('Pragma: no-cache');
         header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
 
+        // Display the same trusted-proxy-aware address used for enforcement.
+        $visitor_ip = $this->get_client_ip();
+        // The Reference ID saved with the block that covers this address, or
+        // '' for a block saved before Reference IDs existed.
+        $reference_id = (new WebDecoy_Blocker())->reference_for($visitor_ip);
+
         if ($this->options['show_block_page']) {
-            // Display the same trusted-proxy-aware address used for enforcement.
-            $visitor_ip = $this->get_client_ip();
             status_header(403);
             include WEBDECOY_PLUGIN_DIR . 'templates/block-page.php';
             exit;
         } else {
+            if ($reference_id !== '') {
+                /* translators: %s: Reference ID of the block */
+                $message .= ' ' . sprintf(__('Reference ID: %s', 'webdecoy'), $reference_id);
+            }
             wp_die(esc_html($message), esc_html__('Access Denied', 'webdecoy'), ['response' => 403]);
         }
     }
@@ -3104,6 +3118,20 @@ final class WebDecoy_Plugin
         $sanitized['block_duration'] = max(0, intval($input['block_duration'] ?? 1));
         $sanitized['show_block_page'] = !empty($input['show_block_page']);
         $sanitized['block_page_message'] = sanitize_textarea_field($input['block_page_message'] ?? '');
+        $sanitized['show_contact_on_block'] = !empty($input['show_contact_on_block']);
+        // Only a valid address is kept. Never fall back to the admin email.
+        // A save that does not carry the field keeps the stored address.
+        $contact_input = array_key_exists('contact_email', $input)
+            ? trim(sanitize_text_field(is_string($input['contact_email']) ? $input['contact_email'] : ''))
+            : (string) ($this->options['contact_email'] ?? '');
+        $sanitized['contact_email'] = WebDecoy_Block_Reference::sanitize_contact_email($contact_input);
+        if ($contact_input !== '' && $sanitized['contact_email'] === '') {
+            add_settings_error(
+                'webdecoy_options',
+                'webdecoy_contact_email',
+                __('The block page contact address is not a valid email address, so it was not saved and no contact link is shown.', 'webdecoy')
+            );
+        }
 
         // Rate Limiting
         $sanitized['rate_limit_enabled'] = !empty($input['rate_limit_enabled']);
@@ -3827,6 +3855,23 @@ final class WebDecoy_Plugin
         $blocker->block($ip, $reason, $duration > 0 ? $duration : null, true);
 
         wp_send_json_success(['message' => __('IP blocked successfully.', 'webdecoy')]);
+    }
+
+    /**
+     * Show the block page with the saved settings and an example Reference
+     * ID, for the settings page preview. Nothing is blocked or saved.
+     */
+    public function preview_block_page(): void
+    {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'webdecoy'), '', ['response' => 403]);
+        }
+        check_admin_referer('webdecoy_block_page_preview');
+
+        $visitor_ip = $this->get_client_ip();
+        $reference_id = WebDecoy_Block_Reference::generate();
+        include WEBDECOY_PLUGIN_DIR . 'templates/block-page.php';
+        exit;
     }
 
     /**

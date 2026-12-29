@@ -27,8 +27,15 @@ if ($wd_display_ip === '') {
 $options = get_option('webdecoy_options', []);
 // Saved setting key is 'block_page_message' (fall back to legacy 'block_message').
 $custom_message = $options['block_page_message'] ?? ($options['block_message'] ?? '');
-$show_contact = $options['show_contact_on_block'] ?? false;
-$contact_email = $options['contact_email'] ?? get_option('admin_email');
+// The Reference ID saved with this block, set by block_request(). None for a
+// block saved before Reference IDs existed: show nothing rather than an ID
+// that leads nowhere.
+$wd_reference_id = isset($reference_id) && WebDecoy_Block_Reference::is_valid($reference_id) ? $reference_id : '';
+// Only the address the owner entered for this link, never the admin email.
+$contact_email = WebDecoy_Block_Reference::contact_email($options);
+$wd_contact_href = $contact_email !== ''
+    ? WebDecoy_Block_Reference::mailto($contact_email, $wd_reference_id, wp_specialchars_decode((string) get_bloginfo('name'), ENT_QUOTES))
+    : '';
 
 // Get block reason if available
 $block_reason = isset($block_info['reason']) ? $block_info['reason'] : '';
@@ -85,21 +92,21 @@ wp_register_style(
             <?php endif; ?>
         </div>
 
-        <?php if ($show_contact && $contact_email) : ?>
+        <?php if ($wd_contact_href !== '') : ?>
         <div class="contact-section">
             <p><?php esc_html_e('If you believe this is a mistake, please contact us:', 'webdecoy'); ?></p>
-            <a href="mailto:<?php echo esc_attr($contact_email); ?>?subject=<?php
-            /* translators: %s: visitor IP address */
-            echo esc_attr(sprintf(__('Block Appeal - %s', 'webdecoy'), $wd_display_ip)); ?>" class="contact-link">
+            <a href="<?php echo esc_url($wd_contact_href, ['mailto']); ?>" class="contact-link">
                 <?php esc_html_e('Contact Support', 'webdecoy'); ?>
             </a>
         </div>
         <?php endif; ?>
 
+        <?php if ($wd_reference_id !== '') : ?>
         <p class="reference-id">
             <?php esc_html_e('Reference ID:', 'webdecoy'); ?>
-            <code><?php echo esc_html(substr(md5(($wd_display_ip) . gmdate('Ymd')), 0, 12)); ?></code>
+            <code><?php echo esc_html($wd_reference_id); ?></code>
         </p>
+        <?php endif; ?>
     </div>
 </body>
 </html>
