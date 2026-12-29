@@ -1,5 +1,10 @@
 *** WebDecoy Bot Detection Changelog ***
 
+= 2.22.0 - 2026-12-28 =
+* New: the Reference ID on the block page is now saved with the block. Look one up under WebDecoy > Blocked IPs to see the address, the reason and when the block ends. Early blocking's short page shows the same ID. Blocks made before this version have none
+* New: an optional contact link on the block page (Settings > Blocking), so someone blocked by mistake can email you with their Reference ID in the subject. Off by default. Blocked bots can see the address too, so use one set aside for this; your admin email is never used
+* New: preview the block page from Settings > Blocking
+
 = 2.21.2 - 2026-12-27 =
 * Improved: names 18 more bots and crawlers (520 in total), including ContextDevBot, SitemappedBot, CartographerBot, MapTheNetBot and Archive Team's ArchiveBot.
 * Improved: tripwire hits sent to WebDecoy Cloud include the request's header names, Accept-Language and Accept-Encoding, so repeat hits from the same visitor are grouped together. Sent only when the site is connected to WebDecoy Cloud
