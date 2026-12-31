@@ -1,5 +1,8 @@
 *** WebDecoy Bot Detection Changelog ***
 
+= 2.22.1 - 2026-12-30 =
+* WebDecoy now recognizes 24 more bots and crawlers, including OctenSearchBot, HyperfeedBot, ConareBot and SubspaceBot. The registry now covers 544 agents.
+
 = 2.22.0 - 2026-12-28 =
 * New: the Reference ID on the block page is now saved with the block. Look one up under WebDecoy > Blocked IPs to see the address, the reason and when the block ends. Early blocking's short page shows the same ID. Blocks made before this version have none
 * New: an optional contact link on the block page (Settings > Blocking), so someone blocked by mistake can email you with their Reference ID in the subject. Off by default. Blocked bots can see the address too, so use one set aside for this; your admin email is never used
